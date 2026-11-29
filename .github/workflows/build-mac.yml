@@ -35,3 +35,28 @@ jobs:
           path: release/*.dmg
           retention-days: 30
           if-no-files-found: error
+
+  # Запасной вариант: сборка приложения для Mac на Linux (без подписи Apple, в .zip).
+  mac-zip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Проверка физики
+        run: npm test
+      - name: Сборка .app в .zip
+        run: npx vite build && npx electron-builder --mac zip --arm64 -c.mac.identity=null
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Barkhan-mac-zip
+          path: release/*.zip
+          retention-days: 30
+          if-no-files-found: error
