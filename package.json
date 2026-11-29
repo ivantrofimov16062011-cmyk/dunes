@@ -1,0 +1,59 @@
+{
+  "name": "barkhan",
+  "version": "1.0.0",
+  "description": "Бархан — открытый мир пустыни: внедорожник, дюны, песчаные бури",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test test/vehicle.test.mjs",
+    "app": "vite build && electron .",
+    "dist:mac": "vite build && electron-builder --mac --arm64"
+  },
+  "author": "Barkhan",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "three": "^0.187.0",
+    "vite": "^8.4.0"
+  },
+  "type": "module",
+  "productName": "Barkhan",
+  "private": true,
+  "build": {
+    "appId": "app.barkhan.desert",
+    "productName": "Barkhan",
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.racing-games",
+      "icon": "assets/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "minimumSystemVersion": "12.0"
+    },
+    "dmg": {
+      "title": "Barkhan",
+      "artifactName": "Barkhan-${version}-mac-arm64.${ext}"
+    }
+  }
+}

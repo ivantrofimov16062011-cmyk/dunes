@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: ws:; media-src 'self' blob:" />
+  <title>Бархан</title>
+  <link rel="stylesheet" href="./src/ui/style.css" />
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="loading" class="screen">
+    <div class="brand"><span>BARKHAN</span><small>открытый мир пустыни</small></div>
+    <div class="bar"><i id="loadBar"></i></div>
+    <div id="loadText" class="dim">Генерирую барханы…</div>
+  </div>
+
+  <div id="menu" class="screen hidden">
+    <div class="brand"><span>BARKHAN</span><small>открытый мир пустыни</small></div>
+    <div class="panel menuPanel">
+      <button id="playBtn" class="big">Поехали</button>
+      <button id="menuGarage">🔧 Гараж и тюнинг</button>
+      <button id="menuSettings">⚙️ Настройки графики</button>
+      <button id="menuHelp">🎮 Управление</button>
+      <p class="dim small" id="menuCar"></p>
+    </div>
+  </div>
+
+  <div id="garage" class="hidden">
+    <div class="panel garagePanel">
+      <div class="carSel">
+        <button id="carPrev" aria-label="Предыдущая">◀</button>
+        <div class="carTitle"><h2 id="carName"></h2><div id="carKind" class="dim"></div></div>
+        <button id="carNext" aria-label="Следующая">▶</button>
+      </div>
+      <p id="carDesc" class="dim small"></p>
+      <div id="stats"></div>
+      <div id="specLine" class="specLine"></div>
+      <h3>Тюнинг</h3>
+      <div id="tuneRows"></div>
+      <div class="row"><label>Цвет кузова</label><div id="gPaint" class="swatches"></div></div>
+      <div class="row"><label>Диски</label><div id="gRim" class="swatches"></div></div>
+      <div class="row btns"><button id="tuneReset">Сбросить тюнинг</button><button id="garageGo" class="big">Поехали</button></div>
+    </div>
+  </div>
+
+  <div id="settings" class="screen overlay hidden">
+    <div class="panel menuPanel settingsPanel">
+      <h2>Настройки графики</h2>
+      <div class="row"><label>Качество</label><div id="setQuality" class="seg"></div></div>
+      <div class="row"><label>Разрешение</label><div id="setRes" class="seg"></div></div>
+      <div class="row"><label>Лимит FPS</label><div id="setFps" class="seg"></div></div>
+      <div class="row"><label>Счётчик FPS</label><div id="setShowFps" class="seg"></div></div>
+      <div class="row"><label>Громкость</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.8" /></div>
+      <p class="dim small" id="resInfo"></p>
+      <p class="dim small">Качество меняет дальность прорисовки, тени и частицы (игра перезапустится). Разрешение и FPS меняются сразу. Для MacBook Air советуем качество «Высокая», 1080p и 60 FPS.</p>
+      <button id="settingsClose" class="big">Готово</button>
+    </div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div id="compass"><div id="compassStrip"></div><i></i></div>
+    <div id="info"></div>
+    <div id="fps"></div>
+    <canvas id="minimap" width="200" height="200"></canvas>
+    <div id="toast"></div>
+    <div id="dash">
+      <div id="tach">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="45" class="track" />
+          <circle id="rpmArc" cx="50" cy="50" r="45" class="arc" />
+        </svg>
+        <div class="readout"><b id="spd">0</b><small>км/ч</small><em id="gear">1</em></div>
+      </div>
+      <div class="nitro"><span>NITRO</span><div><i id="nitroBar"></i></div></div>
+      <div id="chips"></div>
+    </div>
+  </div>
+
+  <div id="help" class="screen overlay hidden">
+    <div class="panel helpPanel">
+      <h2>Управление</h2>
+      <div class="cols">
+        <div>
+          <p><kbd>W</kbd><kbd>S</kbd> / <kbd>↑</kbd><kbd>↓</kbd> газ, тормоз, задний ход</p>
+          <p><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> руль</p>
+          <p><kbd>Пробел</kbd> ручник (дрифт)</p>
+          <p><kbd>Shift</kbd> нитро</p>
+          <p><kbd>H</kbd> гудок · <kbd>E</kbd> аварийка</p>
+          <p><kbd>L</kbd> фары: ближний / дальний</p>
+          <p><kbd>J</kbd> люстра на крыше</p>
+          <p><kbd>V</kbd> дворники</p>
+          <p><kbd>K</kbd> круиз-контроль</p>
+        </div>
+        <div>
+          <p><kbd>F</kbd> привод: 2WD / 4H / 4L</p>
+          <p><kbd>G</kbd> блокировка дифференциала</p>
+          <p><kbd>X</kbd> контроль тяги (TCS)</p>
+          <p><kbd>1</kbd><kbd>2</kbd> давление в шинах −/+</p>
+          <p><kbd>3</kbd><kbd>4</kbd> высота подвески −/+</p>
+          <p><kbd>M</kbd> радио · <kbd>C</kbd> камера · мышь — обзор</p>
+          <p><kbd>B</kbd> песчаная буря вкл/выкл</p>
+          <p><kbd>T</kbd> (держать) — ускорить время</p>
+          <p><kbd>R</kbd> поставить машину на колёса · <kbd>P</kbd> FPS</p>
+        </div>
+      </div>
+      <p class="dim small">Совет: в рыхлом песке спусти шины до 1.0–1.2 бар и включи 4L с блокировкой — машина пройдёт крутой бархан. Геймпад тоже работает.</p>
+      <button id="helpClose">Понятно</button>
+    </div>
+  </div>
+
+  <div id="pause" class="screen overlay hidden">
+    <div class="panel menuPanel">
+      <h2>Пауза</h2>
+      <button id="resumeBtn" class="big">Продолжить</button>
+      <button id="pauseGarage">🔧 Гараж и тюнинг</button>
+      <button id="pauseSettings">⚙️ Настройки графики</button>
+      <button id="helpBtn">🎮 Управление</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

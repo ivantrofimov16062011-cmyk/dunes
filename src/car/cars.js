@@ -1,0 +1,166 @@
+// Машины, их характеристики и тюнинг.
+
+export const DRIVE = {
+  '2WD': { name: '2WD', label: '2WD — задний привод', front: 0, low: false },
+  '4H': { name: '4H', label: '4H — полный привод', front: 0.45, low: false },
+  '4L': { name: '4L', label: '4L — понижающая', front: 0.45, low: true },
+  'AWD': { name: 'AWD', label: 'AWD — постоянный полный', front: 0.4, low: false },
+};
+
+// Шины: множители сцепления (песок/гравий/камень) и сопротивления качению на песке
+export const TIRES = [
+  { id: 'AT', name: 'Всесезонные', sand: 1.0, gravel: 1.0, rock: 1.0, crr: 1.0 },
+  { id: 'SAND', name: 'Песчаные', sand: 1.22, gravel: 0.86, rock: 0.82, crr: 0.72 },
+  { id: 'MT', name: 'Грязевые', sand: 1.08, gravel: 1.1, rock: 1.12, crr: 1.12 },
+  { id: 'ROAD', name: 'Дорожные', sand: 0.8, gravel: 1.18, rock: 1.22, crr: 1.35 },
+];
+
+export const TUNING = [
+  { key: 'engine', name: 'Двигатель', options: ['Сток', 'Stage 1', 'Stage 2', 'Stage 3'] },
+  { key: 'turbo', name: 'Турбина', options: ['Нет', 'Турбо'] },
+  { key: 'gearing', name: 'Коробка', options: ['Короткая', 'Стандарт', 'Длинная'] },
+  { key: 'susp', name: 'Подвеска', options: ['Спорт', 'Стандарт', 'Ралли'] },
+  { key: 'tires', name: 'Шины', options: TIRES.map((t) => t.name) },
+  { key: 'weight', name: 'Облегчение', options: ['Нет', '−8%', '−16%'] },
+  { key: 'brakes', name: 'Тормоза', options: ['Стандарт', 'Спорт'] },
+  { key: 'nitro', name: 'Нитро', options: ['Малый', 'Стандарт', 'Большой'] },
+];
+
+export const RIMS = [
+  { name: 'Бронза', color: 0x3b3227 },
+  { name: 'Чёрный', color: 0x161616 },
+  { name: 'Серебро', color: 0xb9bec4 },
+  { name: 'Золото', color: 0x9a7420 },
+  { name: 'Белый', color: 0xdedbd2 },
+  { name: 'Красный', color: 0x8e1712 },
+];
+
+export const CARS = [
+  {
+    id: 'raid', name: 'Бархан Raid', brand: 'BARKHAN', number: '27', kind: 'Внедорожник',
+    desc: 'Рейдовый внедорожник: надёжный, крепкий, хорош везде.',
+    model: 'raid', paint: 0,
+    mass: 1900, inertia: [3700, 4000, 1000], com: [0, -0.32, 0.08],
+    colliders: [{ h: [0.98, 0.36, 2.25], p: [0, 0.18, 0.02] }, { h: [0.86, 0.36, 1.15], p: [0, 0.86, -0.25] }],
+    wheels: [[0.86, 1.42], [-0.86, 1.42], [0.86, -1.48], [-0.86, -1.48]], wheelR: 0.43, wheelW: 0.34,
+    susp: { rest: 0.42, travel: 0.34, stiff: 24, comp: 2.2, relax: 3.0 },
+    engine: { peak: 560, peakRpm: 3600, width: 3400, idle: 850, redline: 6300 },
+    gears: [3.9, 2.4, 1.62, 1.2, 0.94, 0.76], reverse: 3.6, final: 4.1, lowRange: 2.5,
+    drive: ['2WD', '4H', '4L'], defaultDrive: 1, tires: 0,
+    drag: 0.82, brake: 75, steer: 0.62, antiRoll: 26000, nitro: 9000,
+    sound: { mult: 3, cut: 1, gain: 1 },
+    cockpit: [0.43, 1.12, -0.12], hood: [0, 1.38, 0.9], exhaust: [0.6, -0.12, -2.48], cam: 1,
+  },
+  {
+    id: 'buggy', name: 'Скорпион', brand: 'SCORPION', number: '11', kind: 'Багги',
+    desc: 'Лёгкий багги с длинноходной подвеской. Летает по дюнам, но только задний привод.',
+    model: 'buggy', paint: 5,
+    mass: 950, inertia: [1100, 1250, 380], com: [0, -0.18, -0.15],
+    colliders: [{ h: [0.78, 0.3, 1.95], p: [0, 0.12, -0.1] }, { h: [0.66, 0.38, 0.75], p: [0, 0.82, -0.15] }],
+    wheels: [[0.92, 1.4], [-0.92, 1.4], [0.92, -1.42], [-0.92, -1.42]], wheelR: 0.42, wheelW: 0.32,
+    susp: { rest: 0.6, travel: 0.46, stiff: 15, comp: 1.7, relax: 2.4 },
+    engine: { peak: 270, peakRpm: 5600, width: 3600, idle: 1100, redline: 7900 },
+    gears: [3.2, 2.2, 1.65, 1.35, 1.15], reverse: 3.4, final: 6.0, lowRange: 1,
+    drive: ['2WD'], defaultDrive: 0, tires: 1,
+    drag: 0.62, brake: 42, steer: 0.68, antiRoll: 9000, nitro: 5200,
+    sound: { mult: 2, cut: 1.5, gain: 0.9 },
+    cockpit: [0.33, 0.98, -0.2], hood: [0, 1.45, 0.35], exhaust: [0.25, 0.7, -2.15], cam: 0.9,
+  },
+  {
+    id: 'truck', name: 'Мамонт 4x4', brand: 'MAMMOTH', number: '404', kind: 'Экспедиционный грузовик',
+    desc: 'Тяжёлый дизельный грузовик-дом на огромных колёсах. Медленный, но пройдёт всё.',
+    model: 'truck', paint: 4,
+    mass: 3600, inertia: [13500, 13000, 3500], com: [0, -0.2, 0.1],
+    colliders: [{ h: [1.15, 0.5, 3.25], p: [0, 0.45, 0] }, { h: [1.12, 0.72, 3.1], p: [0, 1.7, -0.1] }],
+    wheels: [[1.0, 1.95], [-1.0, 1.95], [1.0, -1.75], [-1.0, -1.75]], wheelR: 0.56, wheelW: 0.42,
+    susp: { rest: 0.5, travel: 0.38, stiff: 22, comp: 2.4, relax: 3.2 },
+    engine: { peak: 1200, peakRpm: 1800, width: 2100, idle: 650, redline: 3700 },
+    gears: [4.8, 2.9, 1.9, 1.4, 1.0, 0.8], reverse: 4.5, final: 4.6, lowRange: 2.7,
+    drive: ['2WD', '4H', '4L'], defaultDrive: 1, tires: 2,
+    drag: 2.0, brake: 145, steer: 0.55, antiRoll: 60000, nitro: 15000,
+    sound: { mult: 2, cut: 0.6, gain: 1.15 },
+    cockpit: [0.5, 1.62, 2.25], hood: [0, 2.25, 2.9], exhaust: [-1.05, 2.35, 1.0], cam: 1.45,
+  },
+  {
+    id: 'gt', name: 'Мираж GT', brand: 'MIRAGE', number: '7', kind: 'Ралли-купе',
+    desc: 'Быстрое полноприводное купе. Летит по твёрдому, но низкое — в рыхлом песке ему тяжело.',
+    model: 'gt', paint: 2,
+    mass: 1350, inertia: [2300, 2500, 600], com: [0, -0.2, 0],
+    colliders: [{ h: [0.95, 0.27, 2.2], p: [0, 0.1, 0] }, { h: [0.74, 0.25, 0.95], p: [0, 0.6, -0.3] }],
+    wheels: [[0.86, 1.36], [-0.86, 1.36], [0.86, -1.36], [-0.86, -1.36]], wheelR: 0.38, wheelW: 0.3,
+    susp: { rest: 0.3, travel: 0.24, stiff: 34, comp: 2.4, relax: 3.2 },
+    engine: { peak: 500, peakRpm: 4800, width: 3700, idle: 900, redline: 7800 },
+    gears: [3.4, 2.3, 1.75, 1.38, 1.12, 0.92], reverse: 3.4, final: 5.0, lowRange: 1,
+    drive: ['AWD'], defaultDrive: 0, tires: 3,
+    drag: 0.7, brake: 70, steer: 0.6, antiRoll: 24000, nitro: 8000,
+    sound: { mult: 3, cut: 1.7, gain: 0.95 },
+    cockpit: [0.38, 0.82, -0.35], hood: [0, 0.95, 0.85], exhaust: [0.35, -0.08, -2.3], cam: 0.85,
+  },
+];
+
+export const DEFAULT_TUNE = { engine: 0, turbo: 0, gearing: 1, susp: 1, tires: null, weight: 0, brakes: 0, nitro: 1 };
+
+export function tuneFor(car, saved) {
+  const t = { ...DEFAULT_TUNE, ...(saved || {}) };
+  if (t.tires === null || t.tires === undefined) t.tires = car.tires;
+  return t;
+}
+
+// Итоговые параметры машины с учётом тюнинга
+export function buildParams(car, tune) {
+  const t = tuneFor(car, tune);
+  const engMul = [1, 1.12, 1.25, 1.4][t.engine];
+  const massMul = [1, 0.92, 0.84][t.weight];
+  const p = structuredClone(car);
+  p.mass = car.mass * massMul;
+  p.inertia = car.inertia.map((v) => v * massMul);
+  p.engine.peak = car.engine.peak * engMul;
+  p.engine.redline = car.engine.redline + (t.engine === 3 ? 300 : 0);
+  p.turbo = t.turbo === 1;
+  p.final = car.final * [1.15, 1, 0.87][t.gearing];
+  const s = [{ rest: -0.08, stiff: 1.3, travel: -0.05, ar: 1.35 }, { rest: 0, stiff: 1, travel: 0, ar: 1 }, { rest: 0.09, stiff: 0.8, travel: 0.1, ar: 0.8 }][t.susp];
+  p.susp.rest = Math.max(0.2, car.susp.rest + s.rest);
+  p.susp.stiff = car.susp.stiff * s.stiff;
+  p.susp.travel = car.susp.travel + s.travel;
+  p.antiRoll = car.antiRoll * s.ar * massMul;
+  p.tire = TIRES[t.tires];
+  p.brake = car.brake * massMul * [1, 1.3][t.brakes];
+  p.nitroCap = [0.65, 1, 1.5][t.nitro];
+  p.tune = t;
+  return p;
+}
+
+function torqueAt(p, rpm) {
+  const e = p.engine;
+  const x = (rpm - e.peakRpm) / e.width;
+  let tq = e.peak * Math.max(0.42, 1 - x * x * 0.75);
+  if (p.turbo) tq *= 1 + 0.22 * Math.min(1, Math.max(0, (rpm - e.idle * 2) / (e.redline * 0.6)));
+  return tq;
+}
+export { torqueAt };
+
+// Оценка характеристик для шкал в гараже (0–10)
+export function computeStats(p) {
+  let power = 0;
+  for (let r = p.engine.idle; r <= p.engine.redline; r += 50) power = Math.max(power, torqueAt(p, r) * r * Math.PI / 30);
+  const kw = power / 1000;
+  const top = Math.min(
+    p.engine.redline / (p.gears.at(-1) * p.final) / 60 * 2 * Math.PI * p.wheelR,
+    solveTop(power * 0.85, p.drag, p.mass),
+  ) * 3.6;
+  const clr = 10 * clamp01(0.32 * (p.tire.sand - 0.7) / 0.55 + 0.34 * clamp01((p.susp.rest + p.wheelR - 0.6) / 0.55)
+    + 0.14 * (p.drive.includes('4L') ? 1 : p.drive.includes('AWD') || p.drive.includes('4H') ? 0.5 : 0.15) + 0.2 * clamp01(kw / (p.mass / 1000) / 220));
+  const hand = 10 * clamp01(0.35 * (1 - (p.mass - 800) / 3200) + 0.3 * clamp01((p.susp.stiff - 10) / 30) + 0.35 * clamp01((p.tire.gravel - 0.75) / 0.5));
+  return {
+    kw, hp: kw * 1.36, top,
+    speed: Math.min(10, top / 26),
+    accel: Math.min(10, kw / (p.mass / 1000) / 26),
+    offroad: clr, handling: hand,
+  };
+}
+function solveTop(P, drag, mass) {
+  let lo = 0, hi = 150;
+  for (let i = 0; i < 40; i++) { const v = (lo + hi) / 2; if ((drag * v * v + 0.035 * mass * 9.81) * v > P) hi = v; else lo = v; }
+  return lo;
+}
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
