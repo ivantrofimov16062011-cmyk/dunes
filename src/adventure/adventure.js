@@ -14,7 +14,7 @@ const fmtNum = (n) => Math.round(n).toLocaleString('ru-RU');
 
 export class Adventure {
   constructor(o) {
-    Object.assign(this, o); // scene, physics, career, hud, audio, teleport, openGarage
+    Object.assign(this, o); // scene, physics, career, hud, audio, teleport, openGarage, makeRace
     this.content = buildContent();
     this.events = this.content.events;
     this.active = null;
@@ -154,6 +154,11 @@ export class Adventure {
         st.objs.push(g);
       });
       st.last = { x: e.x, z: e.z, yaw: e.yaw };
+      if (this.makeRace) {
+        this.race = this.makeRace(e, (this.raceSeed = (this.raceSeed || 0) + 1));
+        st.race = this.race;
+        this.playerProgress = 0;
+      }
     } else if (e.type === 'drift') {
       this.teleport(e.x, e.z, e.yaw);
     } else if (e.type === 'expedition') {
@@ -167,8 +172,11 @@ export class Adventure {
     this.ui.prompt.classList.remove('show');
   }
 
+  disposeRace() { if (this.race) { this.race.dispose(); this.race = null; } }
+
   cancelEvent(msg = 'Событие отменено') {
     if (!this.active) return;
+    this.disposeRace();
     for (const o of this.active.objs) this.scene.remove(o);
     if (this.active.ev.type === 'expedition') { this.tourist.visible = false; this.blackbox.visible = false; }
     this.active = null;
@@ -183,6 +191,10 @@ export class Adventure {
     for (const o of st.objs) this.scene.remove(o);
     this.active = null;
     this.ui.event.classList.remove('show');
+    if (this.race) {
+      result.table = this.race.rivals.map((r) => ({ name: r.name, car: r.carName, time: r.finished, prog: this.race.progressOf(r.gate, r.curPos) }));
+      this.disposeRace();
+    }
     this.showResult(e, result);
   }
 
@@ -212,7 +224,13 @@ export class Adventure {
       html += `<div class="medal fail">✖</div><p>${r.fail}</p>`;
     } else {
       html += `<div class="medal">${r.medal >= 0 ? MEDALS[r.medal] : 'Без медали'}</div><p class="val">${r.text}</p>`;
-      if (e.medals) {
+      if (r.table) {
+        const rows = [...r.table.map((x) => ({ ...x, me: false })), { name: 'Ты', car: '', time: r.place ? null : null, me: true, place: r.place }];
+        const order = r.table.slice().sort((a, b) => (a.time ?? 1e9) - (b.time ?? 1e9) || b.prog - a.prog);
+        order.splice(r.place - 1, 0, { name: 'Ты', me: true, time: null, myTime: r.text.split('· ')[1] });
+        html += `<table class="raceTable">${order.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}</td><td>${x.name}${x.car ? `<small> · ${x.car}</small>` : ''}</td><td>${x.me ? x.myTime : x.time !== null && x.time !== undefined ? fmtTime(x.time) : '—'}</td></tr>`).join('')}</table>`;
+        void rows;
+      } else if (e.medals) {
         const fmt = (v) => e.type === 'sprint' ? fmtTime(v) : e.type === 'speedtrap' ? `${v} км/ч` : e.type === 'jump' ? `${v} м` : fmtNum(v);
         html += `<div class="tiers"><span>🥉 ${fmt(e.medals[0])}</span><span>🥈 ${fmt(e.medals[1])}</span><span>🥇 ${fmt(e.medals[2])}</span></div>`;
       }
@@ -324,7 +342,7 @@ export class Adventure {
       else {
         const medal = this.career.medal(p.id);
         const done = p.type === 'expedition' && this.career.s.done[p.id];
-        this.ui.prompt.innerHTML = `<small>${TYPE_INFO[p.type].icon} ${TYPE_INFO[p.type].label}${medal >= 0 ? ' · ' + MEDALS[medal] : ''}${done ? ' · пройдено' : ''}</small><b>${p.name}</b><span>${p.desc && p.type !== 'expedition' ? p.desc : (p.type === 'expedition' ? `Награда: ${fmtNum(p.reward)} ₵` : '')}</span><div><kbd>Enter</kbd> Начать</div>`;
+        this.ui.prompt.innerHTML = `<small>${TYPE_INFO[p.type].icon} ${TYPE_INFO[p.type].label}${p.type === 'sprint' ? ' · 3 соперника' : ''}${medal >= 0 ? ' · ' + MEDALS[medal] : ''}${done ? ' · пройдено' : ''}</small><b>${p.name}</b><span>${p.desc && p.type !== 'expedition' ? p.desc : (p.type === 'expedition' ? `Награда: ${fmtNum(p.reward)} ₵` : '')}</span><div><kbd>Enter</kbd> Начать</div>`;
       }
       this.ui.prompt.classList.add('show');
     } else this.ui.prompt.classList.remove('show');
@@ -436,7 +454,7 @@ export class Adventure {
       const n = Math.ceil(st.t);
       ui.count.textContent = n > 0 ? n : 'ВПЕРЁД!';
       ui.count.classList.add('show');
-      if (st.t <= 0) { st.phase = 'run'; st.time = 0; setTimeout(() => ui.count.classList.remove('show'), 600); }
+      if (st.t <= 0) { st.phase = 'run'; st.time = 0; if (this.race) this.race.running = true; setTimeout(() => ui.count.classList.remove('show'), 600); }
       return;
     }
     st.time += dt;
@@ -449,10 +467,23 @@ export class Adventure {
         for (let i = st.gate; i < Math.min(st.gate + 3, st.objs.length); i++) st.objs[i].visible = true;
         if (st.gate >= e.gates.length) {
           const time = st.time;
+          if (this.race) {
+            const place = this.race.ranking(st.gate, s.pos, time);
+            const medal = [2, 1, 0, -1][place - 1] ?? -1;
+            const r = this.award(e, medal, time);
+            return this.finish({ medal, place, text: `${place}-е место · ${fmtTime(time)}`, ...r });
+          }
           const medal = this.medalFor(e, time);
           const r = this.award(e, medal, time);
           return this.finish({ medal, text: `Время: ${fmtTime(time)}`, ...r });
         }
+      }
+      if (this.race) {
+        this.playerProgress = this.race.progressOf(st.gate, s.pos);
+        const place = this.race.ranking(st.gate, s.pos, null);
+        ui.event.innerHTML = `<small>🏁 ${e.name}</small><b>Место ${place} / ${this.race.rivals.length + 1}</b><span>${fmtTime(st.time)} · ворота ${st.gate}/${e.gates.length}</span><em>R — к последним воротам · Backspace — выйти</em>`;
+        ui.event.classList.add('show');
+        return;
       }
       const next = e.medals.find((m) => st.time <= m);
       ui.event.innerHTML = `<small>🏁 ${e.name}</small><b>${fmtTime(st.time)}</b><span>Ворота ${st.gate}/${e.gates.length}${next ? ` · цель ${fmtTime(next)}` : ''}</span><em>R — к последним воротам · Backspace — выйти</em>`;

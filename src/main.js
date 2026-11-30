@@ -15,6 +15,7 @@ import { Career } from './adventure/career.js';
 import { Adventure } from './adventure/adventure.js';
 import { BigMap } from './adventure/bigmap.js';
 import { PRICES } from './adventure/content.js';
+import { RivalRace } from './adventure/rivals.js';
 import { DustSystem, StormSystem } from './fx/particles.js';
 import { TireTracks } from './fx/tracks.js';
 import { Post } from './fx/post.js';
@@ -291,7 +292,11 @@ async function boot() {
     if (!state.running) start(); else $('hud').classList.remove('hidden');
   };
   $('menuCar').textContent = `Машина: ${specOf(carId).name}`;
-  const adventure = new Adventure({ scene, physics, career, hud, audio, spawnYaw: spawn.yaw, teleport: (x, z, yaw) => teleport(x, z, yaw), openGarage: () => openGarage() });
+  const makeRace = (ev, seed) => new RivalRace({
+    scene, physics, ev, seed, playerCarId: carId,
+    makeModel: (p, look) => { const m = new CarModel(p, look); return m; },
+  });
+  const adventure = new Adventure({ scene, physics, career, hud, audio, spawnYaw: spawn.yaw, makeRace, teleport: (x, z, yaw) => teleport(x, z, yaw), openGarage: () => openGarage() });
   const bigMap = new BigMap(adventure);
   $('pauseMap').onclick = () => { setPause(false); bigMap.show({ x: renderPos.x, z: renderPos.z, heading: 0 }); };
   $('loading').classList.add('hidden');
@@ -438,9 +443,13 @@ async function boot() {
     let steps = 0;
     while (acc >= STEP && steps < 6) {
       prevPos.copy(curPos); prevQ.copy(curQ);
+      const race = adventure.race;
+      if (race) physics.extraFoci = race.foci;
       physics.update(curPos);
       vehicle.step(STEP, wind);
+      if (race) race.step(STEP, adventure.playerProgress || 0);
       physics.world.step();
+      if (race) race.afterStep();
       snap();
       acc -= STEP; steps++;
     }
@@ -450,6 +459,7 @@ async function boot() {
     renderQ.slerpQuaternions(prevQ, curQ, alpha);
     car.root.position.copy(renderPos);
     car.root.quaternion.copy(renderQ);
+    if (adventure.race) adventure.race.render(alpha, dt, camera, atmo.uNight.value > 0.5, t);
 
     // колёса
     const ctrl = vehicle.ctrl;

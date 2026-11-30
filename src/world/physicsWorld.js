@@ -50,14 +50,18 @@ export class PhysicsWorld {
     return col;
   }
 
+  // extraFoci — другие машины (соперники), вокруг которых тоже нужна земля
   update(pos) {
-    const cx = Math.floor(pos.x / PCHUNK), cz = Math.floor(pos.z / PCHUNK);
+    const foci = [pos, ...(this.extraFoci || [])];
     // ядро 3×3 нужно сразу, кольцо 5×5 готовим заранее в фоне
     const core = new Set(), want = new Set();
-    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
-      const k = `${cx + dx},${cz + dz}`;
-      want.add(k);
-      if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) core.add(k);
+    for (const f of foci) {
+      const cx = Math.floor(f.x / PCHUNK), cz = Math.floor(f.z / PCHUNK);
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+        const k = `${cx + dx},${cz + dz}`;
+        want.add(k);
+        if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) core.add(k);
+      }
     }
     this.wanted = want;
     for (const [k, col] of this.chunks) if (!want.has(k)) { this.terrainHandles.delete(col.handle); this.world.removeCollider(col, false); this.chunks.delete(k); }
@@ -74,10 +78,12 @@ export class PhysicsWorld {
       }
     }
     // камни в радиусе ~80 м
-    const rc = Math.floor(pos.x / PROP_CELL), rz = Math.floor(pos.z / PROP_CELL);
     const R = 3;
     const wantR = new Set();
-    for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) wantR.add(`${rc + dx},${rz + dz}`);
+    for (const f of foci) {
+      const rc = Math.floor(f.x / PROP_CELL), rz = Math.floor(f.z / PROP_CELL);
+      for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) wantR.add(`${rc + dx},${rz + dz}`);
+    }
     for (const [k, cols] of this.rockCells) if (!wantR.has(k)) { for (const c of cols) this.world.removeCollider(c, false); this.rockCells.delete(k); }
     for (const k of wantR) if (!this.rockCells.has(k)) {
       const [x, z] = k.split(',').map(Number);
