@@ -1,5 +1,8 @@
 // Содержимое приключения: события, экспедиции, артефакты, цены.
-import { heightAt, LANDMARKS } from '../world/height.js';
+import { heightAt, LANDMARKS, worldId } from '../world/height.js';
+import { buildTaigaContent } from '../worlds/taigaContent.js';
+import { buildJungleContent } from '../worlds/jungleContent.js';
+import { buildMoscowContent } from '../worlds/moscowContent.js';
 import { mulberry32 } from '../world/noise.js';
 
 export const PRICES = {
@@ -14,7 +17,7 @@ export const PRICES = {
 const lm = (id) => LANDMARKS.find((l) => l.id === id);
 
 // поиск ровного места рядом с точкой (для радаров, трамплинов, дрифт-зон)
-function flatSpot(x, z, radius = 200, seed = 1) {
+export function flatSpot(x, z, radius = 200, seed = 1) {
   const rnd = mulberry32(seed);
   let best = { x, z, yaw: 0, slope: 1e9 };
   for (let i = 0; i < 120; i++) {
@@ -29,7 +32,7 @@ function flatSpot(x, z, radius = 200, seed = 1) {
   return best;
 }
 
-function gatesAlong(points, spacing = 140, seed = 3) {
+function gatesAlong(points, spacing = 140, seed = 3, wiggle = 50) {
   const rnd = mulberry32(seed);
   const gates = [];
   for (let i = 0; i < points.length - 1; i++) {
@@ -39,7 +42,7 @@ function gatesAlong(points, spacing = 140, seed = 3) {
     for (let k = 1; k <= n; k++) {
       const t = k / n;
       const nx = -(bz - az) / len, nz = (bx - ax) / len;
-      const wig = (i === points.length - 2 && k === n) ? 0 : (rnd() - 0.5) * 50;
+      const wig = (i === points.length - 2 && k === n) ? 0 : (rnd() - 0.5) * wiggle;
       const x = ax + (bx - ax) * t + nx * wig, z = az + (bz - az) * t + nz * wig;
       gates.push({ x, z });
     }
@@ -57,9 +60,9 @@ function routeLen(start, gates) {
   return L;
 }
 
-function sprint(id, name, desc, pts, seed) {
+export function sprint(id, name, desc, pts, seed, wiggle = 50, spacing = 140) {
   const start = { x: pts[0][0], z: pts[0][1], yaw: Math.atan2(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) };
-  const gates = gatesAlong(pts, 140, seed);
+  const gates = gatesAlong(pts, spacing, seed, wiggle);
   const L = routeLen(start, gates);
   return { id, type: 'sprint', name, desc, ...start, gates, length: L,
     medals: [Math.round(L / 13 + 8), Math.round(L / 16.5 + 5), Math.round(L / 20.5 + 3)] }; // бронза, серебро, золото (сек)
@@ -68,6 +71,14 @@ function sprint(id, name, desc, pts, seed) {
 let CACHE = null;
 export function buildContent() {
   if (CACHE) return CACHE;
+  if (worldId === 'taiga') return (CACHE = finalize(buildTaigaContent({ sprint, flatSpot })));
+  if (worldId === 'jungle') return (CACHE = finalize(buildJungleContent({ sprint, flatSpot })));
+  if (worldId === 'moscow') return (CACHE = finalize(buildMoscowContent({ sprint, flatSpot })));
+  return (CACHE = finalize(buildDesertContent()));
+}
+function finalize(c) { for (const e of c.events) e.y = heightAt(e.x, e.z); return c; }
+
+function buildDesertContent() {
   const O = lm('oasis'), R = lm('ruins'), S = lm('station'), A = lm('arch'), W = lm('wreck'), C = lm('camp');
   const events = [];
   events.push(sprint('s_oasis', 'Спринт к оазису', 'Ворота через барханы от фестиваля до оазиса.', [[40, 30], [300, 160], [560, 420], [O.x - 120, O.z - 40]], 11));
@@ -133,9 +144,8 @@ export function buildContent() {
     artifacts.push({ id: 'art' + i, x, z, name: ['Скарабей', 'Древняя монета', 'Бронзовая лампа', 'Глиняная табличка', 'Амулет'][i % 5] });
   }
 
-  for (const e of events) e.y = heightAt(e.x, e.z);
-  CACHE = { events, artifacts, hub: { x: 0, z: 0, garage: { x: -22, z: -14 } }, tourist };
-  return CACHE;
+  for (const e of events) if (e.id === 'ex_tourist') e.showTourist = true; else if (e.id === 'ex_blackbox') e.showBlackbox = true;
+  return { events, artifacts, hub: { x: 0, z: 0, garage: { x: -22, z: -14 } }, tourist, blackbox: { x: lm('wreck').x + 70, z: lm('wreck').z - 40 } };
 }
 
 export const TYPE_INFO = {

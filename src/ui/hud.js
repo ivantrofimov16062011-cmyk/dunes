@@ -4,7 +4,8 @@ import { LANDMARKS, heightAt } from '../world/height.js';
 const $ = (id) => document.getElementById(id);
 
 export class Hud {
-  constructor() {
+  constructor(palette) {
+    this.pal = palette || [[120, 230], [80, 160], [45, 95]];
     this.el = $('hud');
     this.speed = $('spd'); this.gear = $('gear'); this.rpmArc = $('rpmArc');
     this.tach = $('tach');
@@ -53,7 +54,8 @@ export class Hud {
       const h = heightAt(x, z), hx = heightAt(x + 12, z);
       const shade = Math.max(0, Math.min(1, 0.55 + (hx - h) * 0.06 + h * 0.004));
       const k = (j * S + i) * 4;
-      img.data[k] = 120 + 110 * shade; img.data[k + 1] = 80 + 80 * shade; img.data[k + 2] = 45 + 50 * shade; img.data[k + 3] = 255;
+      const P = this.pal;
+      img.data[k] = P[0][0] + (P[0][1] - P[0][0]) * shade; img.data[k + 1] = P[1][0] + (P[1][1] - P[1][0]) * shade; img.data[k + 2] = P[2][0] + (P[2][1] - P[2][0]) * shade; img.data[k + 3] = 255;
     }
     job.j = jEnd;
     if (job.j < S) return false;
@@ -118,7 +120,7 @@ export class Hud {
     this.chips.innerHTML =
       chip(true, s.driveMode) + chip(s.turbo, 'TURBO') + chip(s.diffLock, 'БЛОК') + chip(s.tcs, 'TCS') +
       chip(s.lights > 0, s.lights === 2 ? 'ДАЛЬН' : 'ФАРЫ') + chip(s.lightBar, 'ЛЮСТРА') +
-      chip(s.wipers, 'ДВОРН') + chip(s.cruise !== null, s.cruise !== null ? `КРУИЗ ${Math.round(s.cruise * 3.6)}` : 'КРУИЗ') +
+      chip(s.wipers, 'ДВОРН') + chip(s.winch, 'ЛЕБЁДКА') + chip(s.cruise !== null, s.cruise !== null ? `КРУИЗ ${Math.round(s.cruise * 3.6)}` : 'КРУИЗ') +
       chip(s.hazard, 'АВАР', 'amber') +
       `<span class="chip on wide">ШИНЫ ${s.pressure.toFixed(1)} бар</span><span class="chip on wide">ПОДВ ${s.susp}</span>`;
     const deg = ((s.heading * 180) / Math.PI + 360) % 360;

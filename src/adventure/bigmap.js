@@ -41,7 +41,8 @@ export class BigMap {
         const h = heightAt(x, z), hx = heightAt(x + 20, z), hz = heightAt(x, z + 20);
         const shade = Math.max(0, Math.min(1, 0.6 + (hx - h) * 0.045 + (hz - h) * 0.02 + h * 0.003));
         const k = (j * S + i) * 4;
-        d[k] = 110 + 120 * shade; d[k + 1] = 70 + 85 * shade; d[k + 2] = 40 + 50 * shade; d[k + 3] = 255;
+        const P = this.adv.palette || [[110, 230], [70, 155], [40, 90]];
+        d[k] = P[0][0] + (P[0][1] - P[0][0]) * shade; d[k + 1] = P[1][0] + (P[1][1] - P[1][0]) * shade; d[k + 2] = P[2][0] + (P[2][1] - P[2][0]) * shade; d[k + 3] = 255;
       }
     }
     if (this.job.j >= S) { this.cvT.getContext('2d').putImageData(this.img, 0, 0); this.terrain = this.cvT; }
@@ -66,7 +67,7 @@ export class BigMap {
     for (const e of a.events) out.push({ x: e.x, z: e.z, icon: TYPE_INFO[e.type].icon, label: e.name, e, medal: a.career.medal(e.id), done: e.type === 'expedition' && a.career.s.done[e.id] });
     for (const { a: art } of a.artifacts) out.push({ x: art.x, z: art.z, icon: '🏺', label: 'Артефакт', small: true });
     for (const l of LANDMARKS) if (!l.hidden) out.push({ x: l.x, z: l.z, icon: l.icon, label: l.name, landmark: true });
-    out.push({ x: 0, z: 0, icon: '⛺', label: 'Фестиваль BARKHAN FEST · гараж' });
+    out.push({ x: a.content.hub.x, z: a.content.hub.z, icon: '⛺', label: 'Фестиваль BARKHAN FEST · гараж' });
     return out;
   }
 

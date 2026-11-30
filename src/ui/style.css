@@ -180,3 +180,10 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 6px; margin-right: 3p
 .raceTable td:last-child { text-align: right; font-family: ui-monospace, Menlo, monospace; }
 .raceTable tr.me td { color: #ffb35c; font-weight: 800; }
 .raceTable small { color: rgba(246,234,217,0.55); }
+
+.worldsPanel { width: min(900px, 94vw); }
+.worldCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 14px 0; }
+.worldCard { text-align: left; padding: 16px; border-radius: 14px; display: flex; flex-direction: column; gap: 6px; min-height: 150px; }
+.worldCard i { font-style: normal; font-size: 34px; } .worldCard b { font-size: 18px; } .worldCard span { font-size: 13px; color: var(--dim); }
+.worldCard.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+#worlds { z-index: 30; }

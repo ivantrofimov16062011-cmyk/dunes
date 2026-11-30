@@ -101,10 +101,10 @@ export class DustSystem {
 // ---------------- песчаная буря вокруг камеры ----------------
 const stormVert = /* glsl */ `
 attribute vec4 aRand;
-uniform float uTime; uniform vec3 uCam; uniform vec3 uWind; uniform float uBox; uniform float uPixel; uniform float uStorm;
+uniform float uTime; uniform vec3 uCam; uniform vec3 uWind; uniform float uBox; uniform float uPixel; uniform float uStorm; uniform float uFall; uniform float uSize;
 varying float vAlpha; varying vec3 vFogWorld; varying float vR;
 void main(){
-  vec3 p = position + uWind * uTime * (0.7 + aRand.x * 0.6);
+  vec3 p = position + uWind * uTime * (0.7 + aRand.x * 0.6) - vec3(0.0, uFall * uTime * (0.8 + aRand.y * 0.4), 0.0);
   p.y += sin(uTime * (1.0 + aRand.y) + aRand.z * 6.28) * 1.5;
   vec3 rel = mod(p - uCam + uBox * 0.5, uBox) - uBox * 0.5;
   rel.y = mod(p.y - uCam.y + uBox * 0.25, uBox * 0.5) - uBox * 0.25;
@@ -112,7 +112,7 @@ void main(){
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   gl_Position = projectionMatrix * mv;
   float d = length(rel);
-  gl_PointSize = (0.03 + aRand.w * 0.07) * uPixel / max(-mv.z, 0.3);
+  gl_PointSize = min(18.0, (0.03 + aRand.w * 0.07) * uSize * uPixel / max(-mv.z, 0.3));
   vAlpha = uStorm * smoothstep(uBox * 0.5, uBox * 0.2, d) * smoothstep(0.5, 2.0, d);
   vFogWorld = wp - cameraPosition;
   vR = aRand.w;
@@ -172,7 +172,7 @@ export class StormSystem {
     g.setAttribute('aRand', new THREE.BufferAttribute(r, 4));
     this.uniforms = {
       uTime: atmo.uTime, uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() },
-      uBox: { value: box }, uPixel: { value: 600 }, uStorm: atmo.uStorm, uColor: { value: new THREE.Color(0.6, 0.4, 0.22) },
+      uBox: { value: box }, uPixel: { value: 600 }, uStorm: atmo.uStorm, uColor: { value: new THREE.Color(0.6, 0.4, 0.22) }, uFall: { value: 0 }, uSize: { value: 1 },
     };
     this.points = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: this.uniforms, vertexShader: stormVert, fragmentShader: stormFrag, transparent: true, depthWrite: false,
@@ -199,6 +199,12 @@ export class StormSystem {
     this.clouds.frustumCulled = false;
     this.clouds.renderOrder = 4;
     scene.add(this.clouds);
+  }
+
+  setKind(kind) {
+    this.kind = kind;
+    this.uniforms.uFall.value = kind === 'rain' ? 16 : kind === 'snow' ? 1.6 : 0;
+    this.uniforms.uSize.value = kind === 'rain' ? 0.45 : kind === 'snow' ? 0.9 : 1;
   }
 
   update(cam, wind, pixel, color) {

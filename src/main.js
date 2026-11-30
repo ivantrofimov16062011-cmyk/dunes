@@ -7,7 +7,9 @@ import { PhysicsWorld } from './world/physicsWorld.js';
 import TerrainWorker from './world/terrainWorker.js?worker&inline';
 import { Props } from './world/props.js';
 import { Landmarks } from './world/landmarks.js';
-import { heightAt, terrainSample, oasisWater, LANDMARKS } from './world/height.js';
+import { heightAt, terrainSample, oasisWater, LANDMARKS, setWorld, surfaceOf, spawnPoint } from './world/height.js';
+import { WORLDS, worldMeta, SURFACE_NAMES } from './worlds/meta.js';
+import { waterMaterial } from './world/landmarks.js';
 import { Vehicle, SUSP_LEVELS } from './car/vehicle.js';
 import { CarModel, PAINTS, loadCarModels } from './car/carModel.js';
 import { CARS, RIMS, TUNING, DEFAULT_TUNE, buildParams, computeStats, tuneFor } from './car/cars.js';
@@ -23,6 +25,7 @@ import { Input } from './ui/input.js';
 import { CameraRig, CAMERA_MODES } from './ui/cameraRig.js';
 import { AudioEngine, STATIONS } from './ui/audio.js';
 import { Hud } from './ui/hud.js';
+import { Winch } from './car/winch.js';
 
 const QUALITY = {
   low: { label: 'Низкая', pixelRatio: 1, shadowSize: 1024, terrainRadius: 5, propRadius: 1, msaa: 0, bloom: false, dust: 1500, storm: 5000, clouds: 30, viewDist: 1200, headShadow: false },
@@ -38,6 +41,9 @@ const store = {
 
 const urlArgs = new URLSearchParams(location.search);
 const qualityKey = urlArgs.get('q') || store.get('quality', 'high');
+const WORLD = urlArgs.get('world') || store.get('world', 'desert');
+setWorld(WORLD);
+const WM = worldMeta(WORLD);
 const Q = QUALITY[qualityKey] || QUALITY.high;
 const RESOLUTIONS = [['auto', 'Авто'], [480, '480p'], [720, '720p'], [1080, '1080p'], [1440, '2K'], [2160, '4K']];
 const FPS_LIMITS = [[30, '30'], [60, '60'], [120, '120'], [0, 'Макс']];
@@ -72,31 +78,43 @@ async function boot() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, Q.viewDist * 1.6);
 
-  setLoad(0.1, 'Небо и солнце…');
-  const atmos = new Atmosphere(renderer, scene, Q);
+  setLoad(0.1, `${WM.icon} ${WM.name}: небо и погода…`);
+  const atmos = new Atmosphere(renderer, scene, Q, WM.atmo);
   if (urlArgs.has('time')) atmos.time = +urlArgs.get('time');
   if (urlArgs.has('storm')) { atmos.setStorm(true); atmos.storm = 1; }
   const terrain = new Terrain(scene, Q);
   const physics = new PhysicsWorld(new TerrainWorker());
 
-  const spawn = { x: +(urlArgs.get('x') || 0), z: +(urlArgs.get('z') || 0), yaw: urlArgs.has('yaw') ? +urlArgs.get('yaw') : Math.atan2(LANDMARKS[1].x, LANDMARKS[1].z) };
+  const SP = spawnPoint();
+  const spawn = { x: urlArgs.has('x') ? +urlArgs.get('x') : SP.x, z: urlArgs.has('z') ? +urlArgs.get('z') : SP.z };
+  spawn.yaw = urlArgs.has('yaw') ? +urlArgs.get('yaw') : SP.yaw ?? Math.atan2(LANDMARKS[1].x - spawn.x, LANDMARKS[1].z - spawn.z);
+  physics.waterLevel = WM.water === null ? undefined : WM.water;
   physics.update({ x: spawn.x, y: 0, z: spawn.z });
   setLoad(0.12, 'Загружаю машины…');
   await loadCarModels(CARS.map((c) => c.model), (f) => setLoad(0.12 + f * 0.03, 'Загружаю машины…'));
   setLoad(0.15, 'Строю ориентиры…');
   const landmarks = new Landmarks(scene, physics);
-  const props = new Props(scene, Q);
+  const props = new Props(scene, Q, WORLD);
+  if (WM.water !== null) {
+    const wm = waterMaterial(); wm.opacity = 0.82; wm.color.set(WORLD === 'taiga' ? 0x1d3a40 : WORLD === 'jungle' ? 0x2a4a38 : 0x2a3a44);
+    var waterPlane = new THREE.Mesh(new THREE.CircleGeometry(3200, 64), wm);
+    waterPlane.rotation.x = -Math.PI / 2; waterPlane.position.y = WM.water; waterPlane.receiveShadow = true; waterPlane.renderOrder = 1;
+    scene.add(waterPlane);
+  }
 
   let params = buildParams(specOf(carId), tuneOf(carId));
   let vehicle = new Vehicle(physics, spawn, params);
   let car = new CarModel(params, lookOf(carId));
+  const winch = new Winch(scene);
   car.setShadowedHeadlights(Q.headShadow);
   scene.add(car.root);
 
   const dust = new DustSystem(scene, Q.dust, { color: 0xc8996a, opacity: 0.42 });
   const flames = new DustSystem(scene, 600, { color: 0xff7a2a, opacity: 1, additive: true });
   const storm = new StormSystem(scene, Q.storm, Q.clouds);
+  storm.setKind(WM.storm);
   const tracks = new TireTracks(scene);
+  tracks.mesh.material.color.set(WM.tracks);
   const post = new Post(renderer, scene, camera, Q);
   post.setSize(innerWidth, innerHeight);
   function applyResolution() {
@@ -114,7 +132,7 @@ async function boot() {
   audio.volume = store.get('volume', 0.8);
   audio.mix = { engine: store.get('mixEngine', 1), sfx: store.get('mixSfx', 1), music: store.get('mixMusic', 1) };
   audio.profile = specOf(carId).model;
-  const hud = new Hud();
+  const hud = new Hud(WM.map);
 
   // начальная загрузка мира
   const focus = new THREE.Vector3(spawn.x, heightAt(spawn.x, spawn.z), spawn.z);
@@ -171,11 +189,30 @@ async function boot() {
     $(id).oninput = (e) => { audio.setMix({ [mixKey]: +e.target.value }); store.set(key, +e.target.value); };
   }
   const openSettings = () => { fillSettings(); $('settings').classList.remove('hidden'); };
+  function openWorlds() {
+    const el = $('worldCards'); el.innerHTML = '';
+    for (const w of WORLDS) {
+      const b = document.createElement('button');
+      b.className = 'worldCard' + (w.id === WORLD ? ' on' : '');
+      b.innerHTML = `<i>${w.icon}</i><b>${w.name}</b><span>${w.desc}</span>${w.id === WORLD ? '<span>📍 ты здесь</span>' : ''}`;
+      b.onclick = () => {
+        if (w.id === WORLD) { $('worlds').classList.add('hidden'); return; }
+        store.set('world', w.id);
+        const u = new URL(location.href); u.searchParams.delete('world'); u.searchParams.delete('x'); u.searchParams.delete('z'); location.href = u.toString();
+      };
+      el.appendChild(b);
+    }
+    $('worlds').classList.remove('hidden');
+  }
+  $('menuWorlds').onclick = openWorlds;
+  $('pauseWorlds').onclick = openWorlds;
+  $('worldsClose').onclick = () => $('worlds').classList.add('hidden');
   $('menuSettings').onclick = openSettings;
   $('pauseSettings').onclick = openSettings;
   $('settingsClose').onclick = () => $('settings').classList.add('hidden');
 
   function teleport(x, z, yaw) {
+    winch.release();
     const y = heightAt(x, z) + params.susp.rest + params.wheelR + 0.5;
     vehicle.body.setTranslation({ x, y, z }, true);
     vehicle.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
@@ -191,6 +228,7 @@ async function boot() {
     const p = vehicle.body.translation();
     const f = vehicle.forward(new THREE.Vector3());
     const yaw = Math.atan2(f.x, f.z);
+    winch.release();
     vehicle.dispose();
     scene.remove(car.root);
     car.dispose();
@@ -297,7 +335,7 @@ async function boot() {
     scene, physics, ev, seed, playerCarId: carId,
     makeModel: (p, look) => { const m = new CarModel(p, look); return m; },
   });
-  const adventure = new Adventure({ scene, physics, career, hud, audio, spawnYaw: spawn.yaw, makeRace, teleport: (x, z, yaw) => teleport(x, z, yaw), openGarage: () => openGarage() });
+  const adventure = new Adventure({ scene, physics, career, hud, audio, spawnYaw: spawn.yaw, makeRace, palette: WM.map, teleport: (x, z, yaw) => teleport(x, z, yaw), openGarage: () => openGarage() });
   const bigMap = new BigMap(adventure);
   $('pauseMap').onclick = () => { setPause(false); bigMap.show({ x: renderPos.x, z: renderPos.z, heading: 0 }); };
   $('loading').classList.add('hidden');
@@ -367,7 +405,8 @@ async function boot() {
       if (input.hit('Tab')) { const f = vehicle.forward(new THREE.Vector3()); bigMap.show({ x: renderPos.x, z: renderPos.z, heading: Math.atan2(f.x, -f.z) }); return; }
     }
     if (input.hit('Escape') || (pad && pad.pause)) {
-      if (!$('settings').classList.contains('hidden')) $('settings').classList.add('hidden');
+      if (!$('worlds').classList.contains('hidden')) $('worlds').classList.add('hidden');
+      else if (!$('settings').classList.contains('hidden')) $('settings').classList.add('hidden');
       else if (state.garage) { if (!career.ownsCar(carId)) spawnCar(career.s.cars.includes(store.get('car', 'raid')) ? store.get('car', 'raid') : 'raid'); $('garageGo').click(); }
       else if (state.running) setPause(!state.paused);
     }
@@ -393,8 +432,12 @@ async function boot() {
       else { vehicle.cruise = null; hud.toast('Круиз выключен'); }
     }
     if (input.hit('KeyM')) { state.station = (state.station + 1) % STATIONS.length; audio.setStation(state.station); hud.toast(`📻 ${STATIONS[state.station]}`); }
-    if (input.hit('KeyB')) { const on = !atmos.isStorm; atmos.setStorm(on); hud.toast(on ? '🌪 Надвигается песчаная буря' : 'Буря стихает'); }
-    if (input.hit('KeyR') || (pad && pad.reset)) { vehicle.reset(); snap(); prevPos.copy(curPos); prevQ.copy(curQ); hud.toast('Машина на колёсах'); }
+    if (input.hit('KeyQ')) {
+      const r = winch.toggle(vehicle, physics);
+      hud.toast(r === null ? 'Лебёдка: рядом нет дерева или столба (до 30 м)' : r ? '🪝 Трос зацеплен — тяну!' : 'Лебёдка отцеплена');
+    }
+    if (input.hit('KeyB')) { const on = !atmos.isStorm; atmos.setStorm(on); hud.toast(on ? `🌪 Надвигается ${WM.stormName}` : 'Погода налаживается'); }
+    if (input.hit('KeyR') || (pad && pad.reset)) { winch.release(); vehicle.reset(); snap(); prevPos.copy(curPos); prevQ.copy(curQ); hud.toast('Машина на колёсах'); }
     if (input.hit('KeyP')) { settings.showFps = hud.showFps = !hud.showFps; store.set('showFps', settings.showFps); }
   }
 
@@ -448,6 +491,7 @@ async function boot() {
       if (race) physics.extraFoci = race.foci;
       physics.update(curPos);
       vehicle.step(STEP, wind);
+      winch.step(STEP, vehicle);
       if (race) race.step(STEP, adventure.playerProgress || 0);
       physics.world.step();
       if (race) race.afterStep();
@@ -490,6 +534,9 @@ async function boot() {
     }
     const reversing = vehicle.gear === -1 && vehicle.input.brake > 0.1;
     const braking = !reversing && (brake > 0.1 || handbrake);
+    winch.render(vehicle);
+    if (winch.done) { winch.done = false; hud.toast('Лебёдка: машина подтянута, трос смотан'); }
+    if (winch.snapped) { winch.snapped = false; hud.toast('Трос отцепился — слишком далеко'); }
     car.update(dt, { wheels, steer: vehicle.steer, lights: state.lights, lightBar: state.lightBar, braking, reversing, wipers: state.wipers, hazard: state.hazard, t });
 
     // пыль, следы, нитро
@@ -499,6 +546,7 @@ async function boot() {
     const right = tmp2.set(-1, 0, 0).applyQuaternion(renderQ).clone();
     const dustMul = Q.dust / 4500;
     let surfGravel = false, anyContact = false, inWater = false;
+    const surfCount = {};
     for (let i = 0; i < vehicle.nW; i++) {
       const c = vehicle.wheelContact[i];
       const cp = c ? ctrl.wheelContactPoint(i) : null;
@@ -507,10 +555,11 @@ async function boot() {
         const p = new THREE.Vector3(cp.x, cp.y + 0.04, cp.z);
         const surf = vehicle.wheelSurface[i];
         if (surf === 1) surfGravel = true;
-        tracks.add(i, p, right, 0.34, surf < 2);
-        if (Math.hypot(cp.x - water.x, cp.z - water.z) < water.r && cp.y < water.y + 0.3) inWater = true;
+        tracks.add(i, p, right, Math.min(0.7, params.wheelW + 0.04), surf < 2 || surf === 3 || surf === 4 || surf === 6);
+        if ((Math.hypot(cp.x - water.x, cp.z - water.z) < water.r && cp.y < water.y + 0.3) || surf === 7) inWater = true;
+        surfCount[surf] = (surfCount[surf] || 0) + 1;
         const slip = vehicle.wheelSlip[i];
-        const rate = ((slip * 70 + speedAbs * 1.6) * (surf === 0 ? 1 : surf === 1 ? 0.45 : 0.1)) * dustMul;
+        const rate = ((slip * 70 + speedAbs * 1.6) * ([1, 0.45, 0.1, 0.7, 0.8, 0.04, 0.3, 0.9, 0.3][surf] ?? 0.3)) * (surf === 5 ? slip : 1) * dustMul;
         let n = rate * dt + Math.random();
         while (n-- >= 1) {
           dust.emit(p.x + (Math.random() - 0.5) * 0.4, p.y + 0.1, p.z + (Math.random() - 0.5) * 0.4,
@@ -535,7 +584,7 @@ async function boot() {
     renderer.toneMappingExposure = atmos.exposure;
     landmarks.update(t, atmo.uNight.value);
     const stormNow = atmos.isStorm;
-    if (stormNow !== prevStorm && playing) { hud.toast(stormNow ? '🌪 Надвигается песчаная буря!' : '☀️ Буря уходит', true); prevStorm = stormNow; }
+    if (stormNow !== prevStorm && playing) { hud.toast(stormNow ? `🌪 Надвигается ${WM.stormName}!` : '☀️ Погода налаживается', true); prevStorm = stormNow; }
 
     // камера
     rig.update(dt, renderPos, renderQ, vel, { ...input, lookX: pad?.lookX, lookY: pad?.lookY }, Math.min(1, rough * 6));
@@ -550,9 +599,17 @@ async function boot() {
     const pixel = innerHeight * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     const lightCol = new THREE.Color().copy(atmos.sunColor).multiplyScalar(atmos.sun.intensity * 0.35);
     const amb = new THREE.Color().copy(atmos.fogColor).multiplyScalar(0.9);
+    {
+      let best = -1, bn = 0;
+      for (const k in surfCount) if (surfCount[k] > bn) { bn = surfCount[k]; best = +k; }
+      const dc = WM.dust[best];
+      if (dc !== undefined) dust.uniforms.uColor.value.lerp(new THREE.Color(dc), Math.min(1, dt * 3));
+      dust.uniforms.uOpacity.value = best === 5 ? 0.18 : best === 4 || best === 8 ? 0.22 : 0.42;
+    }
     dust.update(dt, pixel, lightCol, amb, wind);
+    if (waterPlane) { waterPlane.position.x = camera.position.x; waterPlane.position.z = camera.position.z; }
     flames.update(dt, pixel, new THREE.Color(2, 1.2, 0.6), new THREE.Color(1, 0.4, 0.1), null);
-    const stormCol = new THREE.Color().copy(atmos.fogColor).multiplyScalar(1.05);
+    const stormCol = WM.storm === 'snow' ? new THREE.Color(0.85, 0.88, 0.93).multiplyScalar(0.3 + 0.7 * atmos.daylight) : WM.storm === 'rain' ? new THREE.Color(0.55, 0.6, 0.66).multiplyScalar(0.3 + 0.7 * atmos.daylight) : new THREE.Color().copy(atmos.fogColor).multiplyScalar(1.05);
     storm.update(camera.position, wind, pixel, stormCol);
     tracks.update(dt, atmos.isStorm);
 
@@ -585,11 +642,11 @@ async function boot() {
       hud.update(dt, {
         speed: vehicle.speed, gear: vehicle.gear, rpm: vehicle.rpm, nitro: vehicle.nitro, nitroActive: vehicle.nitroActive,
         driveMode: vehicle.drive.name, turbo: params.turbo, res: resText(), diffLock: vehicle.diffLock, tcs: vehicle.tcs, lights: state.lights, lightBar: state.lightBar,
-        wipers: state.wipers, cruise: vehicle.cruise, hazard: state.hazard, pressure: vehicle.tirePressure, susp: SUSP_LEVELS[vehicle.suspLevel].name,
+        wipers: state.wipers, winch: winch.active, cruise: vehicle.cruise, hazard: state.hazard, pressure: vehicle.tirePressure, susp: SUSP_LEVELS[vehicle.suspLevel].name,
         heading: Math.atan2(f.x, -f.z), x: renderPos.x, z: renderPos.z,
         time: atmos.timeString(), weather: atmo.uStorm.value > 0.3 ? '🌪 буря' : atmo.uNight.value > 0.5 ? '🌙 ночь' : '☀️ ясно',
         station: `📻 ${STATIONS[state.station]}`, camera: `камера: ${CAMERA_MODES[rig.mode]}`,
-        surface: inWater ? 'вода' : soil.rock > 0.5 ? 'скала' : soil.gravel > 0.45 ? 'гравий' : 'песок',
+        surface: inWater ? 'вода' : SURFACE_NAMES[surfaceOf(soil)] || '',
       });
     }
     if (now - lastSave > 10000) { lastSave = now; store.set('dirt', state.dirt); }
@@ -598,7 +655,7 @@ async function boot() {
     input.endFrame();
   }
   requestAnimationFrame(frame);
-  window.__game = { vehicle, car, atmos, rig, state, terrain, renderer, camera, scene, hud, settings, spawnCar, openGarage, adventure, career, bigMap, teleport };
+  window.__game = { winch, physics, get veh() { return vehicle; }, vehicle, car, atmos, rig, state, terrain, renderer, camera, scene, hud, settings, spawnCar, openGarage, adventure, career, bigMap, teleport };
 }
 
 boot().catch((e) => {

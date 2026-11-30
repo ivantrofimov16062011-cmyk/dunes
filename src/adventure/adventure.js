@@ -78,15 +78,15 @@ export class Adventure {
       this.artifacts.push({ a, g });
     }
     // турист и самописец (видны во время экспедиций)
-    const t = this.content.tourist;
+    const t = this.content.tourist || { x: 1e5, z: 1e5 };
     this.tourist = strandedCar();
     this.tourist.position.set(t.x, heightAt(t.x, t.z) - 0.35, t.z);
     this.tourist.rotation.y = 0.7;
     this.tourist.visible = false;
     sc.add(this.tourist);
-    const W = LANDMARKS.find((l) => l.id === 'wreck');
+    const bb = this.content.blackbox || { x: 1e5, z: 1e5 };
     this.blackbox = blackBox();
-    this.blackbox.position.set(W.x + 70, heightAt(W.x + 70, W.z - 40), W.z - 40);
+    this.blackbox.position.set(bb.x, heightAt(bb.x, bb.z), bb.z);
     this.blackbox.visible = false;
     sc.add(this.blackbox);
   }
@@ -164,8 +164,8 @@ export class Adventure {
     } else if (e.type === 'expedition') {
       st.phase = 'run'; st.step = 0; st.t = 0;
       this.story(e.desc, '🧓');
-      if (e.id === 'ex_tourist') this.tourist.visible = true;
-      if (e.id === 'ex_blackbox') this.blackbox.visible = true;
+      if (e.showTourist) this.tourist.visible = true;
+      if (e.showBlackbox) this.blackbox.visible = true;
       this.banner(`🧭 ${e.name}`, e.timeLimit ? `Лимит времени: ${Math.round(e.timeLimit / 60)} мин` : 'Экспедиция началась');
     }
     this.active = st;
@@ -508,8 +508,8 @@ export class Adventure {
       const d = Math.hypot(step.x - s.pos.x, step.z - s.pos.z);
       if (d < step.r && (!step.stop || s.speedKmh < 6)) {
         this.story(step.text, st.step === e.steps.length - 1 ? '🧓' : '🧭');
-        if (step.stranded || e.id === 'ex_tourist') { if (st.step === 0) this.tourist.visible = false; }
-        if (e.id === 'ex_blackbox' && st.step === 0) this.blackbox.visible = false;
+        if (e.showTourist && st.step === 0) this.tourist.visible = false;
+        if (e.showBlackbox && st.step === 0) this.blackbox.visible = false;
         st.step++;
         if (st.step >= e.steps.length) {
           const first = this.career.completeExpedition(e.id);

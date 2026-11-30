@@ -20,6 +20,7 @@
     <div class="brand"><span>BARKHAN</span><small>открытый мир пустыни</small></div>
     <div class="panel menuPanel">
       <button id="playBtn" class="big">Поехали</button>
+      <button id="menuWorlds">🌍 Миры</button>
       <button id="menuGarage">🔧 Гараж и тюнинг</button>
       <button id="menuSettings">⚙️ Настройки</button>
       <button id="menuHelp">🎮 Управление</button>
@@ -43,6 +44,14 @@
       <div class="row"><label>Цвет кузова</label><div id="gPaint" class="swatches"></div></div>
       <div class="row"><label>Диски</label><div id="gRim" class="swatches"></div></div>
       <div class="row btns"><button id="tuneReset">Сбросить тюнинг</button><button id="garageGo" class="big">Поехали</button></div>
+    </div>
+  </div>
+
+  <div id="worlds" class="screen overlay hidden">
+    <div class="panel worldsPanel">
+      <h2>Куда едем?</h2>
+      <div id="worldCards" class="worldCards"></div>
+      <button id="worldsClose">Закрыть</button>
     </div>
   </div>
 
@@ -96,6 +105,7 @@
           <p><kbd>L</kbd> фары: ближний / дальний</p>
           <p><kbd>J</kbd> люстра на крыше</p>
           <p><kbd>V</kbd> дворники</p>
+          <p><kbd>Q</kbd> лебёдка (за дерево/столб)</p>
           <p><kbd>K</kbd> круиз-контроль</p>
         </div>
         <div>
@@ -121,6 +131,7 @@
       <h2>Пауза</h2>
       <button id="resumeBtn" class="big">Продолжить</button>
       <button id="pauseMap">🗺 Карта (Tab)</button>
+      <button id="pauseWorlds">🌍 Миры</button>
       <button id="pauseGarage">🔧 Гараж и тюнинг</button>
       <button id="pauseSettings">⚙️ Настройки</button>
       <button id="helpBtn">🎮 Управление</button>

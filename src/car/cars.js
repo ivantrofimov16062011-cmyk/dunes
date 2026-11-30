@@ -9,10 +9,10 @@ export const DRIVE = {
 
 // Шины: множители сцепления (песок/гравий/камень) и сопротивления качению на песке
 export const TIRES = [
-  { id: 'AT', name: 'Всесезонные', sand: 1.0, gravel: 1.0, rock: 1.0, crr: 1.0 },
-  { id: 'SAND', name: 'Песчаные', sand: 1.22, gravel: 0.86, rock: 0.82, crr: 0.72 },
-  { id: 'MT', name: 'Грязевые', sand: 1.08, gravel: 1.1, rock: 1.12, crr: 1.12 },
-  { id: 'ROAD', name: 'Дорожные', sand: 0.8, gravel: 1.18, rock: 1.22, crr: 1.35 },
+  { id: 'AT', name: 'Всесезонные', sand: 1.0, gravel: 1.0, rock: 1.0, crr: 1.0, mud: 1.0, snow: 1.0, road: 1.0 },
+  { id: 'SAND', name: 'Песчаные', sand: 1.22, gravel: 0.86, rock: 0.82, crr: 0.72, mud: 0.85, snow: 0.9, road: 0.85 },
+  { id: 'MT', name: 'Грязевые', sand: 1.08, gravel: 1.1, rock: 1.12, crr: 1.12, mud: 1.35, snow: 1.15, road: 0.92 },
+  { id: 'ROAD', name: 'Дорожные', sand: 0.8, gravel: 1.18, rock: 1.22, crr: 1.35, mud: 0.7, snow: 0.72, road: 1.25 },
 ];
 
 export const TUNING = [

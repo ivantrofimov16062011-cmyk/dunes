@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import TerrainWorker from './terrainWorker.js?worker&inline';
 import { createSandMaterial } from './sandMaterial.js';
+import { createGroundMaterial } from './groundMaterial.js';
+import { worldId } from './height.js';
 
 export const CHUNK = 256;
 const indexCache = new Map();
@@ -31,7 +33,7 @@ function buildIndex(n) {
 export class Terrain {
   constructor(scene, quality) {
     this.scene = scene;
-    this.material = createSandMaterial();
+    this.material = worldId === 'desert' ? createSandMaterial() : createGroundMaterial(worldId);
     this.chunks = new Map();
     this.radius = quality.terrainRadius;
     this.workers = [];
@@ -92,7 +94,7 @@ export class Terrain {
       const job = this.queue.shift();
       w.busy = true;
       this.inflight.set(job.key, job.n);
-      w.postMessage({ key: job.key, x0: job.ix * CHUNK, z0: job.iz * CHUNK, size: CHUNK, n: job.n });
+      w.postMessage({ key: job.key, x0: job.ix * CHUNK, z0: job.iz * CHUNK, size: CHUNK, n: job.n, world: worldId });
     }
   }
 
@@ -103,7 +105,7 @@ export class Terrain {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3));
-    geo.setAttribute('soil', new THREE.BufferAttribute(d.soil, 2));
+    geo.setAttribute('soil', new THREE.BufferAttribute(d.soil, 4));
     geo.setIndex(buildIndex(d.n));
     geo.boundingBox = new THREE.Box3(new THREE.Vector3(0, d.minY, 0), new THREE.Vector3(CHUNK, d.maxY, CHUNK));
     geo.boundingSphere = new THREE.Sphere();

@@ -3,7 +3,7 @@
 // Все характеристики приходят из параметров машины (cars.js + тюнинг).
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { terrainSample, heightAt } from '../world/height.js';
+import { terrainSample, heightAt, surfaceOf } from '../world/height.js';
 import { DRIVE, torqueAt } from './cars.js';
 
 export const SUSP_LEVELS = [
@@ -12,7 +12,7 @@ export const SUSP_LEVELS = [
   { name: 'Высокая', rest: 0.13, stiff: 0.85 },
 ];
 
-const soil = { gravel: 0, rock: 0 };
+const soil = { gravel: 0, rock: 0, snow: 0, mud: 0, road: 0, lake: 0, grass: 0, sand: 0, side: 0, plaza: 0 };
 const _q = new THREE.Quaternion(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _r = new THREE.Vector3(), _v = new THREE.Vector3();
 
 export class Vehicle {
@@ -64,6 +64,7 @@ export class Vehicle {
     this.wheelContact = new Array(this.nW).fill(false);
     this.wheelSurface = new Array(this.nW).fill(0);
     this.airTime = 0;
+    this.waterLevel = physics.waterLevel ?? undefined;
     this.applySuspension();
   }
 
@@ -206,14 +207,22 @@ export class Vehicle {
         const cp = ctrl.wheelContactPoint(i);
         if (cp) {
           terrainSample(cp.x, cp.z, soil);
-          if (soil.rock > 0.5) surf = 2; else if (soil.gravel > 0.45) surf = 1;
+          surf = surfaceOf(soil);
           const go = ctrl.wheelGroundObject(i);
           if (go && !this.physics.isTerrain(go)) surf = 2;
+          if (this.waterLevel !== undefined && cp.y < this.waterLevel - 0.05) surf = 7;
         }
       }
       this.wheelSurface[i] = surf;
       if (surf === 0) { mu = (0.92 + 0.42 * pLow) * T.sand; crr = (0.055 + 0.07 * (1 - pLow) * Math.min(1, 6 / (absV + 3)) + 0.02) * T.crr; }
       else if (surf === 1) { mu = (1.15 + 0.08 * pLow) * T.gravel; crr = 0.022 + 0.01 * pLow; }
+      else if (surf === 3) { // грязь: вязнет, низкое давление и грязевая резина спасают
+        mu = (0.55 + 0.35 * pLow) * T.mud; crr = (0.12 + 0.1 * (1 - pLow)) * (2 - T.mud) * Math.min(1.4, 5 / (absV + 2.5));
+      } else if (surf === 4) { mu = (0.62 + 0.18 * pLow) * T.snow; crr = 0.05 + 0.04 * (1 - pLow); }
+      else if (surf === 5) { mu = 1.2 * T.road; crr = 0.012; }
+      else if (surf === 6) { mu = 0.95 * (T.gravel + T.mud) * 0.5; crr = 0.03; }
+      else if (surf === 7) { mu = 0.5; crr = 0.25; }
+      else if (surf === 8) { mu = 0.22 * T.snow; crr = 0.008; }
       else { mu = 1.05 * T.rock; crr = 0.015 + 0.01 * pLow; }
       if (drv.low) mu *= 1.05;
       let side = 1.0 - pLow * 0.25;
@@ -241,6 +250,11 @@ export class Vehicle {
       const rel = windVec.clone().sub(vel);
       rel.y = 0;
       _r.addScaledVector(rel, rel.length() * 0.5 * 1.2 * 0.9 * 4.5 / 25 * (P.drag / 0.82));
+    }
+    if (this.waterLevel !== undefined) {
+      const py = body.translation().y;
+      const depth = this.waterLevel - (py - 0.5);
+      if (depth > 0) { const k = Math.min(1.6, depth) * P.mass * 0.9; _r.addScaledVector(vel, -k); _r.y += Math.min(1.6, depth) * P.mass * 3.5; }
     }
     body.addForce({ x: _r.x, y: _r.y, z: _r.z }, true);
 

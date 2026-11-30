@@ -1,6 +1,6 @@
 // Физический мир Rapier: участки рельефа (heightfield) и камни подгружаются вокруг машины.
 import RAPIER from '@dimforge/rapier3d-compat';
-import { heightAt, rocksInCell, PROP_CELL } from './height.js';
+import { heightAt, collidersInCell, PROP_CELL, worldId } from './height.js';
 import { rockHullPoints } from './rockShapes.js';
 
 export const PCHUNK = 64;
@@ -22,6 +22,7 @@ export class PhysicsWorld {
     this.chunks = new Map();
     this.rockCells = new Map();
     this.terrainHandles = new Set();
+    this.trees = new Map(); // для лебёдки
     this.pendingT = new Map();
   }
 
@@ -74,7 +75,7 @@ export class PhysicsWorld {
       } else if (this.worker && !this.pending.has(k)) {
         this.pending.add(k);
         this.pendingT.set(k, performance.now());
-        this.worker.postMessage({ type: 'phys', key: k, x0: x * PCHUNK, z0: z * PCHUNK, size: PCHUNK, n: PRES });
+        this.worker.postMessage({ type: 'phys', key: k, x0: x * PCHUNK, z0: z * PCHUNK, size: PCHUNK, n: PRES, world: worldId });
       }
     }
     // камни в радиусе ~80 м
@@ -84,17 +85,26 @@ export class PhysicsWorld {
       const rc = Math.floor(f.x / PROP_CELL), rz = Math.floor(f.z / PROP_CELL);
       for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) wantR.add(`${rc + dx},${rz + dz}`);
     }
-    for (const [k, cols] of this.rockCells) if (!wantR.has(k)) { for (const c of cols) this.world.removeCollider(c, false); this.rockCells.delete(k); }
+    for (const [k, cols] of this.rockCells) if (!wantR.has(k)) { for (const c of cols) { this.trees.delete(c.handle); this.world.removeCollider(c, false); } this.rockCells.delete(k); }
     for (const k of wantR) if (!this.rockCells.has(k)) {
       const [x, z] = k.split(',').map(Number);
       const cols = [];
-      for (const r of rocksInCell(x, z)) {
-        if (r.s < 0.35) continue;
-        const pts = rockHullPoints(r.t, r.s, r.sy);
-        const desc = RAPIER.ColliderDesc.convexHull(pts);
+      for (const r of collidersInCell(x, z)) {
+        let desc = null;
+        const rot = { x: 0, y: Math.sin((r.ry || 0) / 2), z: 0, w: Math.cos((r.ry || 0) / 2) };
+        if (r.type === 'rock') {
+          desc = RAPIER.ColliderDesc.convexHull(rockHullPoints(r.t, r.s, r.sy));
+          if (desc) desc.setTranslation(r.x, r.y, r.z);
+        } else if (r.type === 'tree') {
+          desc = RAPIER.ColliderDesc.cylinder(r.h / 2, r.r).setTranslation(r.x, r.y + r.h / 2, r.z);
+        } else if (r.type === 'box') {
+          desc = RAPIER.ColliderDesc.cuboid(r.hx, r.hy, r.hz).setTranslation(r.x, r.y + r.hy, r.z);
+        }
         if (!desc) continue;
-        desc.setTranslation(r.x, r.y, r.z).setRotation({ x: 0, y: Math.sin(r.ry / 2), z: 0, w: Math.cos(r.ry / 2) }).setFriction(0.8);
-        cols.push(this.world.createCollider(desc));
+        desc.setRotation(rot).setFriction(r.type === 'box' ? 0.5 : 0.8);
+        const col = this.world.createCollider(desc);
+        if (r.type === 'tree') this.trees.set(col.handle, r);
+        cols.push(col);
       }
       this.rockCells.set(k, cols);
     }

@@ -1,9 +1,10 @@
 // Воркер: считает геометрию чанков рельефа, чтобы не тормозить главный поток.
-import { terrainSample } from './height.js';
+import { terrainSample, setWorld, soilChannels } from './height.js';
 
-const soil = { gravel: 0, rock: 0 };
+const soil = { gravel: 0, rock: 0, snow: 0, mud: 0, road: 0, grass: 0, wet: 0, side: 0 };
 
 self.onmessage = (e) => {
+  setWorld(e.data.world || 'desert');
   if (e.data.type === 'phys') {
     const { key, x0, z0, size, n } = e.data;
     const h = new Float32Array((n + 1) * (n + 1));
@@ -20,7 +21,7 @@ self.onmessage = (e) => {
   const VS = V + 4 * (n + 1);
   const pos = new Float32Array(VS * 3);
   const nor = new Float32Array(VS * 3);
-  const soilA = new Float32Array(VS * 2);
+  const soilA = new Float32Array(VS * 4);
   for (let j = 0; j < W; j++) {
     for (let i = 0; i < W; i++) {
       const inner = i >= 1 && j >= 1 && i <= n + 1 && j <= n + 1;
@@ -28,8 +29,7 @@ self.onmessage = (e) => {
       hs[j * W + i] = h;
       if (inner) {
         const v = (j - 1) * (n + 1) + (i - 1);
-        soilA[v * 2] = soil.gravel;
-        soilA[v * 2 + 1] = soil.rock;
+        soilChannels(soil, soilA, v * 4);
       }
     }
   }
@@ -60,7 +60,7 @@ self.onmessage = (e) => {
       const src = edges[e2](k);
       pos[w * 3] = pos[src * 3]; pos[w * 3 + 1] = pos[src * 3 + 1] - drop; pos[w * 3 + 2] = pos[src * 3 + 2];
       nor[w * 3] = nor[src * 3]; nor[w * 3 + 1] = nor[src * 3 + 1]; nor[w * 3 + 2] = nor[src * 3 + 2];
-      soilA[w * 2] = soilA[src * 2]; soilA[w * 2 + 1] = soilA[src * 2 + 1];
+      for (let q = 0; q < 4; q++) soilA[w * 4 + q] = soilA[src * 4 + q];
     }
   }
   self.postMessage({ key, n, pos, nor, soil: soilA, minY: minY - drop, maxY }, [pos.buffer, nor.buffer, soilA.buffer]);

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LANDMARKS, landmarkBaseY, heightAt, oasisWater } from './height.js';
+import { LANDMARKS, landmarkBaseY, heightAt, oasisWater, waters, worldId } from './height.js';
+import { moscowBuilders } from './moscowBuild.js';
 import { patchMaterial, patchFog, atmo } from './atmosphere.js';
 import { createNoise2D, mulberry32 } from './noise.js';
 import { GLSL_NOISE } from './glsl.js';
@@ -38,7 +39,7 @@ function sandstoneMat() {
   return patchMaterial(mat, extra);
 }
 
-function waterMaterial() {
+export function waterMaterial() {
   const mat = new THREE.MeshPhysicalMaterial({ color: 0x0f3a3a, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.88, envMapIntensity: 1.4 });
   mat.onBeforeCompile = (shader) => {
     patchFog(shader);
@@ -146,9 +147,10 @@ export class Landmarks {
       const g = new THREE.Group();
       const y = landmarkBaseY(l.id);
       g.position.set(l.x, y, l.z);
-      this[l.kind](g, l, y);
+      if (this[l.kind]) this[l.kind](g, l, y);
       scene.add(g);
     }
+    if (worldId === 'moscow') this.buildCity();
   }
 
   box(x, y, z, hx, hy, hz, rotY = 0) {
@@ -400,7 +402,253 @@ export class Landmarks {
     g.add(merged([new THREE.BoxGeometry(1, 0.8, 0.8).translate(-4, 0.4, 3), new THREE.BoxGeometry(0.8, 0.6, 0.8).translate(-4.6, 0.3, 4.2)], M.wood));
   }
 
+  // ================= ТАЙГА =================
+  logPile(g, x, z, n = 6, rotY = 0) {
+    const logs = [];
+    let k = 0;
+    for (let row = 0; row < 3; row++) for (let i = 0; i < n - row; i++, k++) {
+      const c = new THREE.CylinderGeometry(0.3, 0.3, 6, 12);
+      c.rotateX(Math.PI / 2);
+      c.translate((i - (n - row - 1) / 2) * 0.62, 0.3 + row * 0.54, 0);
+      logs.push(c);
+    }
+    const m = merged(logs, this.mats.wood);
+    m.position.set(x, heightAt(g.position.x + x, g.position.z + z) - g.position.y, z); m.rotation.y = rotY;
+    g.add(m);
+    this.box(g.position.x + x, g.position.y + m.position.y + 0.9, g.position.z + z, n * 0.31, 0.9, 3, rotY);
+  }
+
+  sawmill(g, l, y) {
+    const M = this.mats;
+    const shed = merged([new THREE.BoxGeometry(18, 6, 10).translate(0, 3, 0)], M.wood);
+    g.add(shed);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 19, 3, 1), M.rust);
+    roof.rotation.z = Math.PI / 2; roof.rotation.x = Math.PI / 6; roof.position.y = 7.5; roof.scale.set(1, 1, 0.6); roof.castShadow = true;
+    g.add(roof);
+    this.box(l.x, y + 3, l.z, 9, 3, 5);
+    const blade = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.06, 32), M.metal);
+    blade.rotation.z = Math.PI / 2; blade.position.set(0, 2.2, 5.6); g.add(blade);
+    for (let i = 0; i < 4; i++) this.logPile(g, -14 + i * 9, 14, 6 - (i % 2));
+    g.add(merged([new THREE.BoxGeometry(2, 0.3, 14).translate(10, 1.2, 12)], M.metal));
+    const chimney = merged([new THREE.CylinderGeometry(0.5, 0.6, 9, 12).translate(-7, 4.5, -3)], M.rust);
+    g.add(chimney);
+  }
+
+  tower(g, l, y) {
+    const M = this.mats;
+    const parts = [];
+    const H = 42;
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * Math.PI * 2 + Math.PI / 4;
+      const p0 = new THREE.Vector3(Math.cos(a) * 3.5, 0, Math.sin(a) * 3.5), p1 = new THREE.Vector3(Math.cos(a) * 0.6, H, Math.sin(a) * 0.6);
+      const d = p1.clone().sub(p0); const c = new THREE.CylinderGeometry(0.12, 0.12, d.length(), 6);
+      c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
+      c.translate((p0.x + p1.x) / 2, H / 2, (p0.z + p1.z) / 2);
+      parts.push(c);
+    }
+    for (let i = 1; i < 10; i++) {
+      const t = i / 10, r = 3.5 * (1 - t) + 0.6 * t;
+      parts.push(new THREE.TorusGeometry(r * 1.41, 0.07, 4, 4).rotateX(Math.PI / 2).rotateY(Math.PI / 4).translate(0, t * H, 0));
+    }
+    g.add(merged(parts, M.paintRed));
+    for (const [hh, ang] of [[30, 0.4], [36, 2.2]]) {
+      const dish = new THREE.Mesh(new THREE.SphereGeometry(1.4, 20, 10, 0, Math.PI * 2, 0, Math.PI / 3), M.white);
+      dish.position.set(Math.cos(ang) * 1.2, hh, Math.sin(ang) * 1.2); dish.rotation.set(Math.PI / 2, 0, ang); g.add(dish);
+    }
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff2010, emissiveIntensity: 6 }));
+    lamp.position.y = H + 0.5; g.add(lamp);
+    this.towerLamp = lamp;
+    g.add(merged([new THREE.BoxGeometry(5, 3, 4).translate(8, 1.5, 0)], M.white));
+    this.box(l.x + 8, y + 1.5, l.z, 2.5, 1.5, 2);
+    this.cyl(l.x, y + H / 2, l.z, H / 2, 2.2);
+  }
+
+  mine(g, l, y) {
+    const M = this.mats;
+    // склон-холм с порталом
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(22, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.stone);
+    hill.scale.set(1.3, 0.55, 1); hill.position.set(0, -1, -18); hill.castShadow = true; hill.receiveShadow = true; g.add(hill);
+    const portal = [new THREE.BoxGeometry(0.5, 5, 0.5).translate(-2.5, 2.5, 3), new THREE.BoxGeometry(0.5, 5, 0.5).translate(2.5, 2.5, 3), new THREE.BoxGeometry(6, 0.6, 0.6).translate(0, 5, 3)];
+    g.add(merged(portal, M.wood));
+    const dark = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), new THREE.MeshBasicMaterial({ color: 0x050403 }));
+    dark.position.set(0, 2.4, 2.9); g.add(dark);
+    const rails = [];
+    for (let i = 0; i < 14; i++) rails.push(new THREE.BoxGeometry(2, 0.12, 0.25).translate(0, 0.06, 3 + i * 1.2));
+    rails.push(new THREE.BoxGeometry(0.1, 0.12, 17).translate(-0.6, 0.15, 11), new THREE.BoxGeometry(0.1, 0.12, 17).translate(0.6, 0.15, 11));
+    g.add(merged(rails, M.rust));
+    for (const zz of [8, 13]) {
+      const cart = merged([new THREE.BoxGeometry(1.6, 1, 2).translate(0, 0.8, zz)], M.rust);
+      g.add(cart);
+      this.box(l.x, y + 0.8, l.z + zz, 0.8, 0.6, 1);
+    }
+    this.box(l.x, y + 4, l.z - 18, 26, 4, 20);
+  }
+
+  meteo(g, l, y) {
+    const M = this.mats;
+    g.add(merged([new THREE.BoxGeometry(7, 3.2, 5).translate(0, 1.6, 0)], M.white));
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(5.2, 2, 4), M.paintRed); roof.position.y = 4.2; roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.75); g.add(roof);
+    this.box(l.x, y + 1.6, l.z, 3.5, 1.6, 2.5);
+    g.add(merged([new THREE.CylinderGeometry(0.08, 0.08, 10, 8).translate(9, 5, 0)], M.metal));
+    for (let i = 0; i < 3; i++) {
+      const cup = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.metal);
+      cup.position.set(9 + Math.cos(i * 2.1) * 0.6, 10.2, Math.sin(i * 2.1) * 0.6); g.add(cup);
+    }
+    g.add(merged([new THREE.BoxGeometry(1.2, 1.2, 1.2).translate(-7, 1.6, 3), new THREE.BoxGeometry(0.1, 1, 0.1).translate(-7, 0.5, 3)], M.white));
+    const fence = [];
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; fence.push(new THREE.BoxGeometry(0.1, 1.2, 0.1).translate(Math.cos(a) * 14, 0.6, Math.sin(a) * 14)); }
+    g.add(merged(fence, M.wood));
+  }
+
+  geo(g, l, y) {
+    const M = this.mats;
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * Math.PI * 2;
+      const t = merged([new THREE.ConeGeometry(2.6, 2.6, 4, 1, true).translate(0, 1.3, 0)], i % 2 ? M.fabricA : M.fabricB);
+      t.position.set(Math.cos(a) * 12, 0, Math.sin(a) * 12); t.rotation.y = a; g.add(t);
+      this.cyl(l.x + Math.cos(a) * 12, y + 1.3, l.z + Math.sin(a) * 12, 1.3, 2);
+    }
+    // буровая вышка
+    const rig = [];
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) rig.push(new THREE.CylinderGeometry(0.1, 0.1, 12, 6).translate(sx * 1.2, 6, sz * 1.2));
+    for (let h = 2; h < 12; h += 2.5) rig.push(new THREE.BoxGeometry(2.6, 0.12, 2.6).translate(0, h, 0));
+    g.add(merged(rig, M.paintRed));
+    this.box(l.x, y + 6, l.z, 1.4, 6, 1.4);
+    this.logPile(g, 8, -6, 4, 0.6);
+  }
+
+  lake(g, l, y) {
+    const w = waters()[0];
+    const ice = new THREE.Mesh(new THREE.CircleGeometry(w.r, 96), new THREE.MeshPhysicalMaterial({ color: 0xb8d4e0, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.15, envMapIntensity: 1.3 }));
+    ice.material.onBeforeCompile = patchFog;
+    ice.rotation.x = -Math.PI / 2;
+    ice.position.y = w.y - y + 0.02;
+    ice.receiveShadow = true;
+    g.add(ice);
+    const col = this.physics.addStatic(RAPIER.ColliderDesc.cylinder(1, w.r).setTranslation(w.x, w.y - 1, w.z).setFriction(0.15));
+    this.physics.terrainHandles.add(col.handle);
+    // рыбацкие домики на льду
+    for (let i = 0; i < 3; i++) {
+      const a = 0.8 + i * 1.9, d = w.r * 0.55;
+      const hut = merged([new THREE.BoxGeometry(2.4, 2.2, 2.4).translate(0, 1.1, 0)], i % 2 ? this.mats.paintRed : this.mats.wood);
+      hut.position.set(Math.cos(a) * d, w.y - y, Math.sin(a) * d); g.add(hut);
+      this.box(w.x + Math.cos(a) * d, w.y + 1.1, w.z + Math.sin(a) * d, 1.2, 1.1, 1.2);
+    }
+  }
+
+  // ================= ДЖУНГЛИ =================
+  mossMat() {
+    if (!this._moss) {
+      this._moss = sandstoneMat();
+      this._moss.color.set(0x9aa47a);
+    }
+    return this._moss;
+  }
+
+  temple(g, l, y) {
+    const mat = this.mossMat();
+    const parts = [];
+    const tiers = 6;
+    for (let i = 0; i < tiers; i++) {
+      const w = 44 - i * 6.5, h = 3.4;
+      parts.push(new THREE.BoxGeometry(w, h, w).translate(0, h / 2 + i * h, 0));
+      this.box(l.x, y + h / 2 + i * h, l.z, w / 2, h / 2, w / 2);
+    }
+    // лестница
+    for (let k = 0; k < 30; k++) parts.push(new THREE.BoxGeometry(6, 0.68, 1.2).translate(0, 0.34 + k * 0.68, 22 - k * 0.75));
+    // святилище наверху
+    const topY = tiers * 3.4;
+    parts.push(new THREE.BoxGeometry(9, 5, 9).translate(0, topY + 2.5, 0));
+    parts.push(new THREE.BoxGeometry(11, 1, 11).translate(0, topY + 5.5, 0));
+    for (const sx of [-1, 1]) parts.push(new THREE.BoxGeometry(1.2, 4, 1.2).translate(sx * 2.4, topY + 2, 4.6));
+    g.add(merged(parts, mat));
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(3, 3.4), new THREE.MeshBasicMaterial({ color: 0x050403 }));
+    door.position.set(0, topY + 1.7, 4.52); g.add(door);
+    // факелы
+    for (const sx of [-1, 1]) {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 8), this.mats.ember); f.position.set(sx * 5, topY + 1.2, 5.5); g.add(f);
+    }
+    // лианы
+    const vines = [];
+    for (let i = 0; i < 40; i++) {
+      const a = i / 40 * Math.PI * 2, r = 20 + (i % 3) * 3, len = 2 + (i % 5);
+      vines.push(new THREE.BoxGeometry(0.08, len, 0.08).translate(Math.cos(a) * r, 3.4 * (1 + (i % 3)) - len / 2, Math.sin(a) * r));
+    }
+    g.add(merged(vines, this.mats.grass, false));
+  }
+
+  falls(g, l, y) {
+    // точка обрыва плато
+    const C = { x: l.x + 120, z: l.z + 60 };
+    const dx = l.x - C.x, dz = l.z - C.z, dl = Math.hypot(dx, dz);
+    const ux = dx / dl, uz = dz / dl;
+    const E = { x: C.x + ux * 163, z: C.z + uz * 163 };
+    const top = heightAt(C.x, C.z), base = heightAt(E.x + ux * 30, E.z + uz * 30);
+    const H = Math.max(8, top - base);
+    const wf = new THREE.Mesh(new THREE.PlaneGeometry(14, H, 1, 1), new THREE.ShaderMaterial({
+      uniforms: { uTime: atmo.uTime },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main(){ float s = h(vec2(floor(vUv.x * 40.0), 1.0)); float y = fract(vUv.y * 3.0 + uTime * (1.2 + s));
+          float streak = smoothstep(0.0, 0.3, y) * smoothstep(1.0, 0.6, y);
+          float a = (0.45 + 0.4 * streak) * smoothstep(0.0, 0.15, vUv.x) * smoothstep(1.0, 0.85, vUv.x);
+          gl_FragColor = vec4(mix(vec3(0.55, 0.7, 0.75), vec3(0.95), streak) * 1.2, a); }`,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    }));
+    wf.position.set(E.x - l.x + ux * 2, base + H / 2 - y, E.z - l.z + uz * 2);
+    wf.rotation.y = Math.atan2(ux, uz);
+    g.add(wf);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(16, 48), waterMaterial());
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(E.x - l.x + ux * 14, base - y + 0.12, E.z - l.z + uz * 14);
+    g.add(pool);
+    this.fallsPos = new THREE.Vector3(E.x, base, E.z);
+  }
+
+  heads(g, l, y) {
+    const mat = this.mossMat();
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * Math.PI * 2 + 0.4, d = 16;
+      const head = new THREE.Group();
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(3.2, 20, 14), mat); skull.scale.set(1, 1.25, 0.95); skull.position.y = 4; head.add(skull);
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.8, 1.4), mat); nose.position.set(0, 3.6, 2.9); head.add(nose);
+      const lips = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.7, 1), mat); lips.position.set(0, 2.2, 2.7); head.add(lips);
+      for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(1, 0.4, 0.6), new THREE.MeshStandardMaterial({ color: 0x222018 })); e.position.set(sx * 1.2, 4.9, 2.85); head.add(e); }
+      const helm = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.4, 1.4, 20), mat); helm.position.y = 6.8; head.add(helm);
+      head.position.set(Math.cos(a) * d, -0.8, Math.sin(a) * d);
+      head.rotation.y = -a + Math.PI / 2 + Math.PI;
+      head.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      g.add(head);
+      this.cyl(l.x + Math.cos(a) * d, y + 3.5, l.z + Math.sin(a) * d, 3.5, 3.1);
+    }
+  }
+
+  rcamp(g, l, y) {
+    const M = this.mats;
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI * 2;
+      const t = merged([new THREE.BoxGeometry(5, 2.4, 3.6).translate(0, 1.2, 0)], i % 2 ? M.fabricB : M.grass);
+      t.position.set(Math.cos(a) * 13, 0, Math.sin(a) * 13); t.rotation.y = a; g.add(t);
+      this.box(l.x + Math.cos(a) * 13, y + 1.2, l.z + Math.sin(a) * 13, 2.5, 1.2, 1.8, a);
+    }
+    g.add(merged([new THREE.CylinderGeometry(0.06, 0.06, 14, 6).translate(6, 7, -6)], M.metal));
+    g.add(merged([new THREE.BoxGeometry(1.4, 1, 0.9).translate(-5, 0.5, 6)], M.paintRed));
+    g.add(merged([new THREE.BoxGeometry(6, 0.15, 3).translate(0, 1.6, 0), new THREE.BoxGeometry(0.15, 1.6, 0.15).translate(-2.8, 0.8, -1.3), new THREE.BoxGeometry(0.15, 1.6, 0.15).translate(2.8, 0.8, 1.3)], M.wood));
+  }
+
+  boat(g, l, y) {
+    const M = this.mats;
+    const hull = merged([new THREE.BoxGeometry(4, 2, 12).translate(0, 1, 0), new THREE.CylinderGeometry(0.1, 2, 4, 4, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 4).translate(0, 1, 8)], M.white);
+    hull.rotation.set(0.12, 0.6, 0.25); hull.position.y = -0.6; g.add(hull);
+    const cab = merged([new THREE.BoxGeometry(3, 2, 4).translate(0, 3, -1)], M.paintRed);
+    cab.rotation.copy(hull.rotation); cab.position.y = -0.6; g.add(cab);
+    this.box(l.x, y + 0.6, l.z, 2, 1.2, 6, 0.6);
+  }
+
   update(t, night) {
+    if (this.towerTip) this.towerTip.material.emissiveIntensity = (t % 2) < 0.3 ? 8 : 1;
+    if (this.towerLamp) this.towerLamp.material.emissiveIntensity = (t % 1.5) < 0.2 ? 10 : 1 + night * 2;
     if (this.fire) {
       const fl = 0.75 + 0.25 * Math.sin(t * 13) * Math.sin(t * 7.3 + 1);
       this.fire.intensity = (6 + 30 * night) * fl;
@@ -408,3 +656,4 @@ export class Landmarks {
     }
   }
 }
+Object.assign(Landmarks.prototype, moscowBuilders);

@@ -109,10 +109,11 @@ const C = (r, g, b) => new THREE.Color(r, g, b);
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export class Atmosphere {
-  constructor(renderer, scene, quality) {
+  constructor(renderer, scene, quality, preset = {}) {
+    this.preset = Object.assign({ dayFog: [0.72, 0.62, 0.5], dayHorizon: [0.62, 0.64, 0.66], dayZenith: [0.1, 0.27, 0.62], stormCol: [0.5, 0.31, 0.15], stormDensity: 0.016, fogMul: 1, cloud: 1 }, preset);
     this.renderer = renderer;
     this.scene = scene;
-    this.time = 16.6; // часы
+    this.time = preset.startTime ?? 16.6; // часы
     this.timeSpeed = 1 / 60; // 1 игровой час = 1 минута
     this.storm = 0;
     this.stormTarget = 0;
@@ -219,12 +220,13 @@ export class Atmosphere {
     atmo.uNight.value = night;
     this.skyUniforms.uStars.value = sstep(0.05, -0.18, s) * (1 - st);
 
-    const zenith = C(0.012, 0.018, 0.045).lerp(C(0.09, 0.12, 0.28), twi).lerp(C(0.1, 0.27, 0.62), day);
-    const horizon = C(0.02, 0.028, 0.06).lerp(C(0.55, 0.3, 0.2), twi).lerp(C(0.62, 0.64, 0.66), day);
-    const fog = C(0.014, 0.02, 0.04).lerp(C(0.42, 0.26, 0.2), twi).lerp(C(0.72, 0.62, 0.5), day);
+    const PR = this.preset;
+    const zenith = C(0.012, 0.018, 0.045).lerp(C(0.09, 0.12, 0.28), twi).lerp(C(...PR.dayZenith), day);
+    const horizon = C(0.02, 0.028, 0.06).lerp(C(0.55, 0.3, 0.2), twi).lerp(C(...PR.dayHorizon), day);
+    const fog = C(0.014, 0.02, 0.04).lerp(C(0.42, 0.26, 0.2), twi).lerp(C(...PR.dayFog), day);
     const glow = C(0, 0, 0).lerp(C(1.1, 0.42, 0.12), twi).lerp(C(0.5, 0.38, 0.22), day);
     // буря: охра, свет гаснет
-    const stormCol = C(0.5, 0.31, 0.15).multiplyScalar(0.06 + 0.94 * this.daylight);
+    const stormCol = C(...PR.stormCol).multiplyScalar(0.06 + 0.94 * this.daylight);
     fog.lerp(stormCol, st);
     horizon.lerp(stormCol, st);
     zenith.lerp(stormCol.clone().multiplyScalar(0.8), st);
@@ -236,8 +238,8 @@ export class Atmosphere {
     this.fog.color.copy(fog);
     this.fogColor.copy(fog);
 
-    const base = 1.9 / this.viewDist;
-    atmo.uFogDensity.value = base + (0.016 - base) * st;
+    const base = 1.9 / this.viewDist * PR.fogMul;
+    atmo.uFogDensity.value = base + (PR.stormDensity - base) * st;
     this.fog.density = atmo.uFogDensity.value;
 
     // свет: солнце днём, луна ночью

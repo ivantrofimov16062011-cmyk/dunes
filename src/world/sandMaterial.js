@@ -11,8 +11,8 @@ export function createSandMaterial() {
       uWindDir: atmo.uWindDir, uLightDir: atmo.uLightDir, uSunColor: atmo.uSunColor, uTime: atmo.uTime, uStorm: atmo.uStorm, uNight: atmo.uNight,
     });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 soil;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec2 vSoil;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);\nvSoil = soil;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 soil;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec2 vSoil;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);\nvSoil = soil.xy;');
 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>

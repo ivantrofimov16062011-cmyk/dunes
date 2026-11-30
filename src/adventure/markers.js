@@ -172,7 +172,7 @@ export function festivalHub(physics, hub, yaw = 0) {
     f.position.set(px + 0.8, py + 5.6, pz); g.add(f);
   }
   // палатка-гараж
-  const gx = hub.garage.x, gz = hub.garage.z;
+  const gx = hub.garage.x - hub.x, gz = hub.garage.z - hub.z;
   const tent = new THREE.Mesh(new THREE.ConeGeometry(6, 5, 4, 1, true), new THREE.MeshStandardMaterial({ color: 0xe8e2d4, side: THREE.DoubleSide, roughness: 0.9 }));
   tent.position.set(gx, 2.5, gz - 7); tent.rotation.y = Math.PI / 4; tent.castShadow = true; g.add(tent);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.2), new THREE.MeshStandardMaterial({ map: canvasTex('ГАРАЖ', 512, 128, '#120c08', '#ffd08a', 80), emissive: 0xffffff, emissiveIntensity: 0.3 }));
