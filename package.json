@@ -55,5 +55,8 @@
       "title": "Barkhan",
       "artifactName": "Barkhan-${version}-mac-arm64.${ext}"
     }
+  },
+  "dependencies": {
+    "n8ao": "^2.1.0"
   }
 }

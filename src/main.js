@@ -30,9 +30,9 @@ import { loadTerrainTextures } from './world/terrainTextures.js';
 
 const QUALITY = {
   low: { label: 'Низкая', texSize: 512, pixelRatio: 1, shadowSize: 1024, terrainRadius: 5, propRadius: 1, msaa: 0, bloom: false, dust: 1500, storm: 5000, clouds: 30, viewDist: 1200, headShadow: false },
-  medium: { label: 'Средняя', pixelRatio: 1.25, shadowSize: 2048, terrainRadius: 6, propRadius: 2, msaa: 2, bloom: true, dust: 3000, storm: 9000, clouds: 45, viewDist: 1500, headShadow: false },
-  high: { label: 'Высокая', pixelRatio: 1.5, shadowSize: 2048, terrainRadius: 8, propRadius: 2, msaa: 4, bloom: true, dust: 4500, storm: 14000, clouds: 60, viewDist: 2000, headShadow: true },
-  ultra: { label: 'Ультра', pixelRatio: 2, shadowSize: 4096, terrainRadius: 10, propRadius: 3, msaa: 4, bloom: true, dust: 6000, storm: 20000, clouds: 80, viewDist: 2500, headShadow: true },
+  medium: { label: 'Средняя', pixelRatio: 1.25, shadowSize: 2048, terrainRadius: 6, propRadius: 2, msaa: 2, ao: true, aoHalf: true, bloom: true, dust: 3000, storm: 9000, clouds: 45, viewDist: 1500, headShadow: false },
+  high: { label: 'Высокая', pixelRatio: 1.5, shadowSize: 2048, terrainRadius: 8, propRadius: 2, msaa: 4, ao: true, aoHalf: true, bloom: true, dust: 4500, storm: 14000, clouds: 60, viewDist: 2000, headShadow: true },
+  ultra: { label: 'Ультра', pixelRatio: 2, shadowSize: 4096, terrainRadius: 10, propRadius: 3, msaa: 4, ao: true, bloom: true, dust: 6000, storm: 20000, clouds: 80, viewDist: 2500, headShadow: true },
 };
 
 const store = {
@@ -97,7 +97,8 @@ async function boot() {
   await loadCarModels(CARS.map((c) => c.model), (f) => setLoad(0.12 + f * 0.03, 'Загружаю машины…'));
   setLoad(0.15, 'Строю ориентиры…');
   const landmarks = new Landmarks(scene, physics);
-  const props = new Props(scene, Q, WORLD);
+  const props = new Props(scene, Q, WORLD, groundTex);
+  await props.loadImpostors(renderer);
   if (WM.water !== null) {
     const wm = waterMaterial(); wm.opacity = 0.82; wm.color.set(WORLD === 'taiga' ? 0x1d3a40 : WORLD === 'jungle' ? 0x2a4a38 : 0x2a3a44);
     var waterPlane = new THREE.Mesh(new THREE.CircleGeometry(3200, 64), wm);

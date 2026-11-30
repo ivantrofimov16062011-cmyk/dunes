@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { N8AOPass } from 'n8ao';
 
 const FinalShader = {
   uniforms: {
@@ -57,7 +58,14 @@ export class Post {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality.msaa });
     this.composer = new EffectComposer(renderer, rt);
-    this.composer.addPass(new RenderPass(scene, camera));
+    if (quality.ao) {
+      // рендер сцены + мягкое затенение в углах и под объектами (ambient occlusion)
+      const ao = new N8AOPass(scene, camera, size.x, size.y);
+      Object.assign(ao.configuration, { aoRadius: 2.2, distanceFalloff: 1.2, intensity: 2.6, halfRes: !!quality.aoHalf, gammaCorrection: false, aoSamples: quality.aoHalf ? 12 : 16, denoiseSamples: 8, denoiseRadius: 10 });
+      ao.beautyRenderTarget.samples = quality.msaa;
+      this.composer.addPass(ao);
+      this.ao = ao;
+    } else this.composer.addPass(new RenderPass(scene, camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.45, 0.55, 0.92);
     this.bloom.enabled = quality.bloom;
     this.composer.addPass(this.bloom);

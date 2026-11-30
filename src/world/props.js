@@ -6,6 +6,16 @@ import { rockGeometry } from './rockShapes.js';
 import { patchMaterial, atmo } from './atmosphere.js';
 import { GLSL_NOISE } from './glsl.js';
 import { mulberry32 } from './noise.js';
+import { loadImpostor } from './impostors.js';
+import { createRockMaterial, rockLayer } from './groundMaterial.js';
+
+// какие пропсы заменяются фото-деревьями (импосторами) и их высота при масштабе 1
+const IMPOSTORS = {
+  taiga: { pine: [['fir_tree_01', 15]], pineSnow: [['fir_tree_01', 15]], birch: [['tree_small_02', 9]] },
+  jungle: { jtree: [['jacaranda_tree', 17], ['island_tree_01', 11], ['island_tree_02', 10]], fern: [['fern_02', 1.1]], bush: [['fern_02', 1.5], ['shrub_01', 0.9]] },
+  moscow: { linden: [['island_tree_02', 10], ['island_tree_01', 11]] },
+  desert: { bush: [['wild_rooibos_bush', 1.3, [2.4, 2.0, 1.45]], ['wild_rooibos_bush', 1.0, [2.4, 2.0, 1.45]], ['wild_rooibos_bush', 1.6, [2.4, 2.0, 1.45]], ['quiver_tree_01', 3.2]] },
+};
 
 const BLOCK = 256;
 const CELLS = BLOCK / PROP_CELL;
@@ -154,13 +164,16 @@ function rockMaterial() {
 }
 
 export class Props {
-  constructor(scene, quality, world = 'desert') {
+  constructor(scene, quality, world = 'desert', groundTex = null) {
     this.scene = scene;
     this.radius = quality.propRadius;
     this.world = world;
     this.blocks = new Map();
-    const rockMat = rockMaterial();
-    if (world !== 'desert') rockMat.color.set(world === 'taiga' ? 0x8a8f95 : 0x9a9a7a); // серые/зелёные камни
+    // камни: фото-текстура скал мира, если она загружена; иначе — процедурный материал
+    this.photoRock = !!(groundTex && rockLayer(world) >= 0);
+    let rockMat;
+    if (this.photoRock) rockMat = createRockMaterial(world, groundTex);
+    else { rockMat = rockMaterial(); if (world !== 'desert') rockMat.color.set(world === 'taiga' ? 0x8a8f95 : 0x9a9a7a); }
     const vc = (rough = 0.9, extra = {}) => patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, ...extra }));
     const leaf = vc(0.8, { side: THREE.DoubleSide });
     this.kinds = {
@@ -176,6 +189,19 @@ export class Props {
     };
     for (let t = 0; t < 4; t++) this.kinds['rock' + t] = { geo: [rockGeometry(t), rockGeometry(t)], mat: rockMat, shadow: true, rock: true };
     this.lampMat = this.kinds.lamp.mat;
+  }
+
+  // заменяет процедурные деревья на фото-деревья; при ошибке загрузки остаются старые
+  async loadImpostors(renderer) {
+    const map = IMPOSTORS[this.world] || {};
+    const cache = new Map();
+    const get = (name, tint) => { const key = name + (tint || ''); if (!cache.has(key)) cache.set(key, loadImpostor(name, renderer, { tint })); return cache.get(key); };
+    try {
+      for (const [kind, list] of Object.entries(map)) {
+        const imps = await Promise.all(list.map(([n, , t]) => get(n, t)));
+        if (this.kinds[kind]) this.kinds[kind] = { ...this.kinds[kind], imp: imps.map((k, i) => ({ k, h: list[i][1] })) };
+      }
+    } catch (e) { console.warn('импосторы не загрузились', e); }
   }
 
   buildBlock(bx, bz, lod) {
@@ -194,13 +220,22 @@ export class Props {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), pos = new THREE.Vector3(), col = new THREE.Color();
     for (const [k, list] of byKind) {
       const def = this.kinds[k];
+      if (def.imp) {
+        const per = def.imp.map(() => []);
+        for (const p of list) {
+          const v = Math.floor(Math.abs(Math.sin(p.x * 0.731 + p.z * 1.37) * 1000)) % def.imp.length;
+          per[v].push({ x: p.x, y: p.y - 0.15, z: p.z, h: def.imp[v].h * p.s, ry: p.ry || (p.x * 0.37 + p.z * 0.11), snowy: k === 'pineSnow' ? Math.min(1, (p.snowy || 0.6) * 1.2) : 0 });
+        }
+        per.forEach((l, i) => { if (l.length) group.add(def.imp[i].k.mesh(l)); });
+        continue;
+      }
       const im = new THREE.InstancedMesh(def.geo[lod ? 1 : 0], def.mat, list.length);
       list.forEach((p, n) => {
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.ry || 0);
         const sy = def.rock ? p.s * (p.sy || 1) : p.s;
         m.compose(pos.set(p.x, p.y, p.z), q, s.set(p.s, sy, p.s));
         im.setMatrixAt(n, m);
-        if (def.rock || k === 'bush') { col.setHSL(0.05 + (n % 5) * 0.006, 0.3, 0.75 + (n % 3) * 0.08); im.setColorAt(n, col); }
+        if ((def.rock && !this.photoRock) || k === 'bush') { col.setHSL(0.05 + (n % 5) * 0.006, 0.3, 0.75 + (n % 3) * 0.08); im.setColorAt(n, col); }
       });
       im.castShadow = def.shadow && !lod;
       im.receiveShadow = !lod;
@@ -220,7 +255,7 @@ export class Props {
     }
     for (const [k, b] of this.blocks) if (!want.has(k)) {
       this.scene.remove(b.g);
-      b.g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
+      b.g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isImpostor) o.geometry.dispose(); });
       this.blocks.delete(k);
     }
     // по одному блоку за кадр — без рывков; сначала ближние
@@ -234,7 +269,7 @@ export class Props {
       const [x, z] = key.split(',').map(Number);
       const g = this.buildBlock(x, z, lod);
       const old = this.blocks.get(key);
-      if (old) { this.scene.remove(old.g); old.g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); }
+      if (old) { this.scene.remove(old.g); old.g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isImpostor) o.geometry.dispose(); }); }
       this.scene.add(g);
       this.blocks.set(key, { g, lod });
     }

@@ -228,6 +228,61 @@ const BODIES = {
   moscow: BODY(W_MOSCOW, P_MOSCOW),
 };
 
+// цветовая подкраска слоя (для камней тем же цветом, что и скалы рельефа)
+export function layerTint(world, tex, i) {
+  const c = (SETUP[world] || SETUP.desert).c[i], m = tex.means[i];
+  if (!c || !m) return new THREE.Vector3(1, 1, 1);
+  return new THREE.Vector3(c[0] / Math.max(m.x, 1e-3), c[1] / Math.max(m.y, 1e-3), c[2] / Math.max(m.z, 1e-3));
+}
+export const rockLayer = (world) => (SETUP[world] || SETUP.desert).rock;
+export const layerScale = (world, i) => (SETUP[world] || SETUP.desert).m[i];
+
+// камни-пропсы: трипланар по фото-текстуре скал этого мира
+export function createRockMaterial(world, tex) {
+  const L = rockLayer(world);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+  if (L < 0) return mat;
+  const uniforms = { tAlb: { value: tex.alb }, tNrm: { value: tex.nrm }, tMsk: { value: tex.msk }, uL: { value: L }, uS: { value: 1 / (layerScale(world, L) * 0.5) }, uTintR: { value: layerTint(world, tex, L) } };
+  mat.onBeforeCompile = (s) => {
+    patchFog(s);
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRW; varying vec3 vRN;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        mat4 rM = modelMatrix;
+        #ifdef USE_INSTANCING
+        rM = modelMatrix * instanceMatrix;
+        #endif
+        vRW = (rM * vec4(transformed, 1.0)).xyz;
+        vRN = normalize(mat3(rM) * objectNormal);`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+precision highp sampler2DArray;
+uniform sampler2DArray tAlb; uniform sampler2DArray tNrm; uniform sampler2DArray tMsk; uniform float uL; uniform float uS; uniform vec3 uTintR;
+varying vec3 vRW; varying vec3 vRN; vec3 gRN; float gRR; float gRA;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec3 wn = normalize(vRN);
+          vec3 bw = pow(abs(wn), vec3(4.0)); bw /= dot(bw, vec3(1.0));
+          vec3 P = vRW * uS;
+          vec3 ax = vec3(P.zy, uL), ay = vec3(P.xz, uL), az = vec3(P.xy, uL);
+          vec3 a = texture(tAlb, ax).rgb * bw.x + texture(tAlb, ay).rgb * bw.y + texture(tAlb, az).rgb * bw.z;
+          vec3 m = texture(tMsk, ax).rgb * bw.x + texture(tMsk, ay).rgb * bw.y + texture(tMsk, az).rgb * bw.z;
+          vec3 nx = texture(tNrm, ax).rgb * 2.0 - 1.0, ny = texture(tNrm, ay).rgb * 2.0 - 1.0, nz = texture(tNrm, az).rgb * 2.0 - 1.0;
+          nx.y = -nx.y; ny.y = -ny.y; nz.y = -nz.y;
+          vec3 tx = vec3(nx.xy + wn.zy, abs(nx.z) * wn.x), ty = vec3(ny.xy + wn.xz, abs(ny.z) * wn.y), tz = vec3(nz.xy + wn.xy, abs(nz.z) * wn.z);
+          gRN = normalize(tx.zyx * bw.x + ty.xzy * bw.y + tz.xyz * bw.z);
+          diffuseColor.rgb *= a * uTintR;
+          gRR = m.r; gRA = mix(1.0, m.g, 0.8);
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gRR;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(gRN, 0.0)).xyz);')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= gRA;');
+  };
+  mat.customProgramCacheKey = () => 'rockPhoto-' + world;
+  return mat;
+}
+
 export function createGroundMaterial(world, tex) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
   const S = SETUP[world] || SETUP.desert;
