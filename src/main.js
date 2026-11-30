@@ -26,9 +26,10 @@ import { CameraRig, CAMERA_MODES } from './ui/cameraRig.js';
 import { AudioEngine, STATIONS } from './ui/audio.js';
 import { Hud } from './ui/hud.js';
 import { Winch } from './car/winch.js';
+import { loadTerrainTextures } from './world/terrainTextures.js';
 
 const QUALITY = {
-  low: { label: 'Низкая', pixelRatio: 1, shadowSize: 1024, terrainRadius: 5, propRadius: 1, msaa: 0, bloom: false, dust: 1500, storm: 5000, clouds: 30, viewDist: 1200, headShadow: false },
+  low: { label: 'Низкая', texSize: 512, pixelRatio: 1, shadowSize: 1024, terrainRadius: 5, propRadius: 1, msaa: 0, bloom: false, dust: 1500, storm: 5000, clouds: 30, viewDist: 1200, headShadow: false },
   medium: { label: 'Средняя', pixelRatio: 1.25, shadowSize: 2048, terrainRadius: 6, propRadius: 2, msaa: 2, bloom: true, dust: 3000, storm: 9000, clouds: 45, viewDist: 1500, headShadow: false },
   high: { label: 'Высокая', pixelRatio: 1.5, shadowSize: 2048, terrainRadius: 8, propRadius: 2, msaa: 4, bloom: true, dust: 4500, storm: 14000, clouds: 60, viewDist: 2000, headShadow: true },
   ultra: { label: 'Ультра', pixelRatio: 2, shadowSize: 4096, terrainRadius: 10, propRadius: 3, msaa: 4, bloom: true, dust: 6000, storm: 20000, clouds: 80, viewDist: 2500, headShadow: true },
@@ -82,7 +83,9 @@ async function boot() {
   const atmos = new Atmosphere(renderer, scene, Q, WM.atmo);
   if (urlArgs.has('time')) atmos.time = +urlArgs.get('time');
   if (urlArgs.has('storm')) { atmos.setStorm(true); atmos.storm = 1; }
-  const terrain = new Terrain(scene, Q);
+  setLoad(0.1, `${WM.icon} ${WM.name}: фото-текстуры земли…`);
+  const groundTex = await loadTerrainTextures(WORLD, renderer, Q, (f) => setLoad(0.1 + f * 0.02, `${WM.icon} ${WM.name}: фото-текстуры земли…`));
+  const terrain = new Terrain(scene, Q, groundTex);
   const physics = new PhysicsWorld(new TerrainWorker());
 
   const SP = spawnPoint();
@@ -348,7 +351,7 @@ async function boot() {
     audio.setStation(state.station);
     state.running = true;
     if (!store.get('helpSeen', false)) { $('help').classList.remove('hidden'); store.set('helpSeen', true); }
-    hud.toast('Добро пожаловать в пустыню! F1 — управление', true);
+    hud.toast(`${WM.icon} ${WM.name}! F1 — управление`, true);
     setTimeout(() => {
       if (!career.s.seenIntro) { career.s.seenIntro = true; career.save(); adventure.story('Добро пожаловать на фестиваль BARKHAN FEST! Световые столбы — это события: подъедь, остановись и жми Enter. Tab — карта. За медали, трюки и находки дают опыт и кредиты — на них покупаются машины и тюнинг в палатке-гараже.', '🎪'); }
     }, 2500);

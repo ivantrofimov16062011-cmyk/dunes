@@ -1,7 +1,6 @@
 // Стриминг чанков рельефа вокруг игрока с уровнями детализации.
 import * as THREE from 'three';
 import TerrainWorker from './terrainWorker.js?worker&inline';
-import { createSandMaterial } from './sandMaterial.js';
 import { createGroundMaterial } from './groundMaterial.js';
 import { worldId } from './height.js';
 
@@ -31,9 +30,9 @@ function buildIndex(n) {
 }
 
 export class Terrain {
-  constructor(scene, quality) {
+  constructor(scene, quality, groundTex) {
     this.scene = scene;
-    this.material = worldId === 'desert' ? createSandMaterial() : createGroundMaterial(worldId);
+    this.material = createGroundMaterial(worldId, groundTex);
     this.chunks = new Map();
     this.radius = quality.terrainRadius;
     this.workers = [];
