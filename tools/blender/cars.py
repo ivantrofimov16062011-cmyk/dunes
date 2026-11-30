@@ -585,6 +585,304 @@ def build_gt(pv=False):
 
 BUILD = {'raid': build_raid, 'buggy': build_buggy, 'truck': build_truck, 'gt': build_gt}
 
+
+
+# ============================ САЙГАК ТРОФИ (пикап) ============================
+def build_trophy(pv=False):
+    reset()
+    P_ = []
+    def s(z, hw, bot, belt, top, tw, cabin=True):
+        if cabin:
+            up = [(tw, top - 0.1), (tw - 0.07, top), (tw * 0.5, top + 0.015), (0, top + 0.02)]
+        else:
+            up = [(hw * 0.84, top + 0.015), (hw * 0.6, top + 0.03), (hw * 0.3, top + 0.04), (0, top + 0.045)]
+        return (z, [(0, bot), (hw - 0.14, bot), (hw - 0.02, bot + 0.07), (hw, bot + 0.3), (hw + 0.005, belt - 0.12), (hw - 0.03, belt)] + up)
+    st = [
+        s(2.88, 0.86, 0.12, 0.5, 0.5, 0, False), s(2.82, 0.94, 0.05, 0.6, 0.6, 0, False), s(2.6, 1.0, 0.0, 0.7, 0.7, 0, False),
+        s(1.75, 1.02, 0.0, 0.8, 0.8, 0, False), s(1.05, 1.0, 0.0, 0.86, 0.86, 0, False), s(1.0, 1.0, 0.0, 0.87, 0.87, 0, False),
+        s(0.38, 1.0, 0.0, 0.87, 1.45, 0.86), s(0.32, 1.0, 0.0, 0.87, 1.47, 0.86), s(-0.55, 1.0, 0.0, 0.87, 1.47, 0.86),
+        s(-0.68, 1.0, 0.0, 0.87, 1.43, 0.84), s(-0.72, 0.99, 0.02, 0.86, 1.36, 0.8),
+    ]
+    body = loft(st, 'Body', 'paint', creases={5: 0.8, 7: 0.5, 2: 0.3}, ring_creases={5: (5, 9, 0.9), 7: (5, 9, 0.9), 9: (5, 9, 0.7)})
+    subsurf(body, 2)
+    skin = dup(body)
+    for zc in (1.6,):
+        for sx in (1, -1):
+            boolean(body, cyl(0.68, 0.6, (sx * 1.0, -0.15, zc), 'x', 64))
+    cav = loft([(z, [(0, 0.05), (0.92, 0.05), (0.94, 0.8), (0.82, 1.4), (0, 1.42)]) for z in (0.9, 0.5, -0.4, -0.62)], 'cav', 'plastic')
+    boolean(body, cav)
+    P_ += windows_and_glass(body, skin,
+        [[(0.85, 0.92), (-0.62, 0.92), (-0.62, 1.38), (0.4, 1.38)]],
+        ([(-0.82, 0.92), (0.82, 0.92), (0.8, 1.41), (-0.8, 1.41)], 'z', 0.2, 1.3),
+        ([(-0.72, 0.95), (0.72, 0.95), (0.7, 1.32), (-0.7, 1.32)], 'z', -1.2, -0.5))
+    slabs = []
+    for sx in (1, -1):
+        slabs += [(0.14, 0.85, 0.007, (sx * 1.02, 0.45, 0.9), (0, 0, 0)), (0.14, 0.85, 0.007, (sx * 1.02, 0.45, -0.62), (0, 0, 0)), (0.14, 0.007, 1.5, (sx * 1.02, 0.06, 0.14), (0, 0, 0))]
+    slabs.append((1.7, 0.2, 0.007, (0, 0.78, 2.6), (0, 0, 0)))
+    P_ += gaps(skin, slabs)
+    for sx in (1, -1):
+        boolean(body, cyl(0.1, 0.25, (sx * 0.72, 0.52, 2.86), 'z', 40))
+    bpy.data.objects.remove(skin)
+    P_.append(body)
+    # кузов-платформа: борта, пол, каркас, запаски
+    P_.append(box(1.96, 0.06, 2.0, (0, 0.28, -1.8), r=0.02, material='metalDark'))
+    for sx in (1, -1):
+        P_.append(box(0.08, 0.55, 2.0, (sx * 0.96, 0.55, -1.8), r=0.03, seg=3, material='paint'))
+        P_.append(box(0.34, 0.08, 1.4, (sx * 1.0, 0.18, -1.6), r=0.03, seg=3, material='plastic'))
+        # огромные расширители
+        P_.append(arc_shell(0.78, 0.4, math.radians(10), math.radians(170), (sx * 1.02, -0.15, 1.6), 'plastic', thick=0.03))
+        P_.append(arc_shell(0.78, 0.4, math.radians(10), math.radians(170), (sx * 1.02, -0.15, -1.6), 'plastic', thick=0.03))
+        P_.append(tube([(sx * 0.82, 1.44, -0.62), (sx * 0.8, 1.0, -2.6)], 0.035, 'metalDark'))
+        P_.append(tube([(sx * 0.6, 0.3, -2.75), (sx * 0.8, 1.0, -2.6)], 0.035, 'metalDark'))
+        P_ += headlamp(sx * 0.72, 0.52, 2.85, 0.095)
+        P_ += rect_lamp(0.08, 0.5, (sx * 0.98, 0.55, -2.82), 'tail', segs=4, axis='x', depth=0.05)
+        P_ += mirror(sx * 0.98, 0.96, 0.82, sx)
+        # амортизаторы-«биподы» в кузове
+        for dz in (-0.12, 0.12):
+            P_.append(cyl(0.05, 0.75, (sx * 0.5, 0.65, -1.45 + dz), 'y', 16, 'chrome', rot=(0, 0, sx * 0.35)))
+    P_.append(box(1.96, 0.55, 0.08, (0, 0.55, -2.8), r=0.03, seg=3, material='paint'))
+    P_.append(tube([(-0.82, 1.44, -0.62), (0.82, 1.44, -0.62)], 0.035, 'metalDark'))
+    P_.append(tube([(-0.8, 1.0, -2.6), (0.8, 1.0, -2.6)], 0.035, 'metalDark'))
+    for i, z in enumerate((-1.25, -2.15)):
+        sp = wheel(0.47, 0.36, 0.6, 'beadlock', 8, 'sand'); transform(sp, (0, 0, 0), (0, 0, math.pi / 2)); transform(sp, (0, 0.55, z)); P_.append(sp)
+    # перед: решётка, бампер-труба, люстра
+    P_.append(box(1.1, 0.3, 0.06, (0, 0.45, 2.84), r=0.02, material='plastic'))
+    for i in range(4):
+        P_.append(box(1.02, 0.025, 0.04, (0, 0.34 + i * 0.075, 2.87), r=0.008, material='chrome' if i == 1 else 'plastic'))
+    P_.append(tube([(-0.85, 0.0, 2.92), (-0.6, 0.05, 3.05), (0.6, 0.05, 3.05), (0.85, 0.0, 2.92)], 0.045, 'metalDark', smooth_curve=True))
+    P_.append(box(1.4, 0.06, 0.8, (0, -0.06, 2.45), r=0.02, material='metalDark', rot=(-0.2, 0, 0)))
+    P_ += lightbar(1.58, 0.42, 1.6, 10)
+    for sx in (1, -1):
+        P_ += light_pod((sx * 0.3, 0.12, 3.06), 0.07)
+    # салон
+    P_.append(box(1.8, 0.2, 0.42, (0, 0.92, 0.72), r=0.06, seg=3, material='interior'))
+    for sx in (1, -1):
+        P_ += seat(sx * 0.45, 0.4, -0.1, sport=True)
+    P_.append(box(1.9, 0.04, 1.5, (0, 0.04, 0.1), r=0.01, material='interior'))
+    for sx in (1, -1):
+        P_.append(plane_uv(1.4, 0.4, (sx * 1.012, 0.5, 0.15), (0, sx * math.pi / 2, 0), 'decal'))
+        P_.append(disc_uv(0.16, (sx * 1.015, 0.55, 0.65), (0, sx * math.pi / 2, 0), 'number'))
+    wh = wheel(0.47, 0.36, 0.6, 'beadlock', 8, 'sand')
+    br = brake(0.47, 0.36, 0.6)
+    sw = steering_wheel(0.18)
+    if pv:
+        render_previews('trophy', wh, br, sw, [(0.98, 1.6), (-0.98, 1.6), (0.98, -1.6), (-0.98, -1.6)], -0.4, ((0.45, 1.05, 0.55), -0.45), look=(0, 0.7, 0))
+    return finish('trophy', P_, wh, br, sw)
+
+# ============================ ИСКРА R5 (хэтчбек) ============================
+def build_hatch(pv=False):
+    reset()
+    P_ = []
+    def s(z, hw, bot, belt, top, tw, cabin=True):
+        if cabin:
+            up = [(tw, top - 0.09), (tw - 0.07, top), (tw * 0.5, top + 0.015), (0, top + 0.02)]
+        else:
+            up = [(hw * 0.82, top + 0.02), (hw * 0.58, top + 0.035), (hw * 0.3, top + 0.045), (0, top + 0.05)]
+        return (z, [(0, bot), (hw - 0.12, bot), (hw - 0.01, bot + 0.07), (hw + 0.01, bot + 0.24), (hw, belt - 0.1), (hw - 0.05, belt)] + up)
+    st = [
+        s(1.98, 0.8, -0.1, 0.16, 0.18, 0, False), s(1.92, 0.86, -0.15, 0.24, 0.25, 0, False), s(1.7, 0.9, -0.17, 0.36, 0.35, 0, False),
+        s(1.1, 0.9, -0.17, 0.45, 0.45, 0, False), s(0.68, 0.88, -0.17, 0.5, 0.5, 0, False), s(0.62, 0.88, -0.17, 0.5, 0.51, 0, False),
+        s(-0.08, 0.88, -0.17, 0.52, 1.06, 0.7), s(-0.14, 0.88, -0.17, 0.52, 1.08, 0.7), s(-1.3, 0.88, -0.17, 0.54, 1.06, 0.69),
+        s(-1.72, 0.87, -0.16, 0.54, 1.0, 0.66), s(-1.9, 0.85, -0.12, 0.52, 0.86, 0.62), s(-1.96, 0.8, -0.06, 0.48, 0.72, 0.58),
+    ]
+    body = loft(st, 'Body', 'paint', creases={5: 0.8, 2: 0.4, 7: 0.5}, ring_creases={4: (5, 9, 0.8), 7: (5, 9, 0.7), 10: (5, 9, 0.5)})
+    subsurf(body, 2)
+    skin = dup(body)
+    for zc in (1.25, -1.25):
+        for sx in (1, -1):
+            boolean(body, cyl(0.5, 0.55, (sx * 0.9, -0.2, zc), 'x', 64))
+            liner = cyl(0.505, 0.3, (sx * 0.74, -0.2, zc), 'x', 48, 'rubber', caps=False)
+            boolean(liner, box(1.2, 0.8, 1.2, (sx * 0.74, -0.5, zc), r=0)); P_.append(flat(liner))
+            fl = skin_part(skin, cyl(0.6, 0.6, (sx * 0.9, -0.2, zc), 'x', 64), 'paint', minus=cyl(0.5, 0.8, (sx * 0.9, -0.2, zc), 'x', 64))
+            solidify(fl, 0.03, 1); inflate(fl, 0.02); P_.append(smooth(fl, 40))
+    cav = loft([(z, [(0, -0.1), (0.8, -0.1), (0.82, 0.5), (0.64, 1.0), (0, 1.02)]) for z in (0.55, 0.3, -1.4, -1.8)], 'cav', 'plastic')
+    boolean(body, cav)
+    P_ += windows_and_glass(body, skin,
+        [[(0.58, 0.56), (-0.45, 0.56), (-0.45, 0.98), (-0.02, 1.0)], [(-0.55, 0.57), (-1.25, 0.57), (-1.25, 0.98), (-0.55, 0.99)], [(-1.35, 0.58), (-1.72, 0.58), (-1.62, 0.92), (-1.35, 0.97)]],
+        ([(-0.7, 0.55), (0.7, 0.55), (0.62, 1.03), (-0.62, 1.03)], 'z', -0.2, 0.9),
+        ([(-0.6, 0.6), (0.6, 0.6), (0.56, 0.93), (-0.56, 0.93)], 'z', -2.3, -1.6))
+    slabs = []
+    for sx in (1, -1):
+        slabs += [(0.14, 0.7, 0.007, (sx * 0.9, 0.2, 0.6), (0, 0, 0)), (0.14, 0.7, 0.007, (sx * 0.9, 0.2, -0.5), (0, 0, 0)), (0.14, 0.7, 0.007, (sx * 0.9, 0.22, -1.3), (0, 0, 0))]
+    slabs.append((1.5, 0.007, 0.3, (0, 0.5, 0.62), (0, 0, 0)))
+    slabs.append((1.4, 0.007, 0.3, (0, 0.58, -1.88), (0, 0, 0)))
+    P_ += gaps(skin, slabs)
+    bpy.data.objects.remove(skin)
+    P_.append(body)
+    for sx in (1, -1):
+        P_ += rect_lamp(0.36, 0.1, (sx * 0.58, 0.22, 1.96), 'drl', rot=(0, sx * -0.25, 0))
+        P_.append(box(0.24, 0.07, 0.04, (sx * 0.58, 0.16, 1.97), r=0.015, material='headEmit', rot=(0, sx * -0.25, 0)))
+        P_ += rect_lamp(0.08, 0.22, (sx * 0.84, 0.7, -1.88), 'tail', segs=2, axis='x', depth=0.04)
+        P_ += mirror(sx * 0.86, 0.58, 0.5, sx, arm=0.08, h=0.12, w=0.18)
+        P_.append(box(0.08, 0.1, 1.6, (sx * 0.92, -0.15, 0.0), r=0.03, material='plastic'))
+        P_.append(box(0.28, 0.22, 0.02, (sx * 0.76, -0.28, -1.82), r=0.01, material='rubber'))
+        P_.append(box(0.28, 0.22, 0.02, (sx * 0.76, -0.28, 0.72), r=0.01, material='rubber'))
+        P_.append(plane_uv(1.4, 0.4, (sx * 0.905, 0.15, -0.35), (0, sx * math.pi / 2, 0), 'decal'))
+        P_.append(disc_uv(0.13, (sx * 0.91, 0.24, 0.15), (0, sx * math.pi / 2, 0), 'number'))
+    P_.append(box(1.3, 0.04, 0.32, (0, 1.12, -1.78), r=0.015, material='paint', rot=(0.25, 0, 0)))
+    P_.append(box(1.5, 0.22, 0.05, (0, -0.02, 1.98), r=0.02, material='plastic'))
+    for i in range(5):
+        P_.append(box(1.36, 0.012, 0.03, (0, -0.1 + i * 0.04, 2.0), r=0, material='grille'))
+    P_.append(box(1.6, 0.04, 0.3, (0, -0.18, 1.92), r=0.015, material='plastic'))
+    for sx in (-1, 0, 1):
+        P_ += light_pod((sx * 0.28, 0.12, 2.04), 0.075)
+    P_.append(box(0.36, 0.1, 0.34, (0, 1.12, -0.25), r=0.04, material='plastic'))
+    P_.append(cyl(0.045, 0.14, (0.32, -0.08, -1.98), 'z', 20, 'chrome', caps=False))
+    P_.append(box(1.6, 0.15, 0.4, (0, 0.5, 0.48), r=0.05, material='interior'))
+    for sx in (1, -1):
+        P_ += seat(sx * 0.36, 0.0, -0.4, w=0.44, tilt=0.22, sport=True)
+        P_.append(tube([(sx * 0.58, -0.1, -1.0), (sx * 0.58, 0.95, -0.75), (sx * 0.6, 0.97, 0.0), (sx * 0.8, 0.5, 0.5)], 0.02, 'metalDark'))
+    wh = wheel(0.36, 0.26, 0.64, 'gt', 5, 'at')
+    br = brake(0.36, 0.26, 0.64)
+    sw = steering_wheel(0.17)
+    if pv:
+        render_previews('hatch', wh, br, sw, [(0.8, 1.25), (-0.8, 1.25), (0.8, -1.25), (-0.8, -1.25)], -0.33, ((0.36, 0.6, 0.4), -0.5), look=(0, 0.4, 0), dist=6.5)
+    return finish('hatch', P_, wh, br, sw)
+
+# ============================ ГОЛИАФ (монстр-трак) ============================
+def build_monster(pv=False):
+    reset()
+    P_ = []
+    # кузов пикапа на высоте
+    Y = 0.75
+    def s(z, hw, bot, belt, top, tw, cabin=True):
+        if cabin:
+            up = [(tw, top - 0.1), (tw - 0.07, top), (tw * 0.5, top + 0.015), (0, top + 0.02)]
+        else:
+            up = [(hw * 0.84, top + 0.015), (hw * 0.6, top + 0.03), (hw * 0.3, top + 0.04), (0, top + 0.045)]
+        return (z, [(0, bot + Y), (hw - 0.14, bot + Y), (hw - 0.02, bot + Y + 0.07), (hw, bot + Y + 0.3), (hw + 0.005, belt + Y - 0.12), (hw - 0.03, belt + Y)] + [(a, b + Y) for (a, b) in up])
+    st = [
+        s(2.6, 0.84, 0.12, 0.5, 0.5, 0, False), s(2.54, 0.92, 0.05, 0.6, 0.6, 0, False), s(2.3, 1.0, 0.0, 0.7, 0.7, 0, False),
+        s(1.0, 1.02, 0.0, 0.82, 0.82, 0, False), s(0.95, 1.02, 0.0, 0.83, 0.83, 0, False),
+        s(0.3, 1.0, 0.0, 0.84, 1.42, 0.86), s(0.24, 1.0, 0.0, 0.84, 1.44, 0.86), s(-0.6, 1.0, 0.0, 0.84, 1.44, 0.86),
+        s(-0.72, 0.99, 0.0, 0.84, 1.38, 0.82), s(-0.76, 0.98, 0.02, 0.83, 1.3, 0.78),
+    ]
+    body = loft(st, 'Body', 'paint', creases={5: 0.8, 7: 0.5}, ring_creases={4: (5, 9, 0.9), 6: (5, 9, 0.9)})
+    subsurf(body, 2)
+    skin = dup(body)
+    cav = loft([(z, [(0, Y + 0.05), (0.92, Y + 0.05), (0.94, Y + 0.8), (0.82, Y + 1.38), (0, Y + 1.4)]) for z in (0.85, 0.5, -0.4, -0.66)], 'cav', 'plastic')
+    boolean(body, cav)
+    P_ += windows_and_glass(body, skin,
+        [[(0.8, Y + 0.9), (-0.66, Y + 0.9), (-0.66, Y + 1.36), (0.34, Y + 1.36)]],
+        ([(-0.82, Y + 0.9), (0.82, Y + 0.9), (0.8, Y + 1.38), (-0.8, Y + 1.38)], 'z', 0.1, 1.2),
+        ([(-0.72, Y + 0.92), (0.72, Y + 0.92), (0.7, Y + 1.3), (-0.7, Y + 1.3)], 'z', -1.3, -0.5))
+    P_ += gaps(skin, [(0.14, 0.8, 0.007, (sx * 1.02, Y + 0.42, z), (0, 0, 0)) for sx in (1, -1) for z in (0.85, -0.66)])
+    for sx in (1, -1):
+        boolean(body, cyl(0.1, 0.25, (sx * 0.7, Y + 0.5, 2.58), 'z', 40))
+    bpy.data.objects.remove(skin)
+    P_.append(body)
+    # кузов-платформа
+    P_.append(box(1.96, 0.06, 1.9, (0, Y + 0.28, -1.75), r=0.02, material='metalDark'))
+    for sx in (1, -1):
+        P_.append(box(0.08, 0.55, 1.9, (sx * 0.96, Y + 0.55, -1.75), r=0.03, seg=3, material='paint'))
+        P_ += headlamp(sx * 0.7, Y + 0.5, 2.57, 0.095)
+        P_ += rect_lamp(0.08, 0.4, (sx * 0.98, Y + 0.55, -2.72), 'tail', segs=3, axis='x', depth=0.05)
+        P_ += mirror(sx * 0.98, Y + 0.95, 0.75, sx)
+        # рама, рычаги, амортизаторы
+        P_.append(box(0.14, 0.2, 4.6, (sx * 0.55, 0.55, 0), r=0.02, material='caliper'))
+        for zc in (1.55, -1.55):
+            P_.append(tube([(sx * 0.55, 0.5, zc - 0.45), (sx * 0.95, 0.0, zc)], 0.045, 'chrome'))
+            P_.append(tube([(sx * 0.55, 0.5, zc + 0.45), (sx * 0.95, 0.0, zc)], 0.045, 'chrome'))
+            for dz in (-0.18, 0.0, 0.18):
+                P_.append(cyl(0.06, 0.95, (sx * 0.78, 0.55, zc + dz), 'y', 16, 'orange', rot=(0, 0, sx * 0.4)))
+                P_.append(cyl(0.035, 0.5, (sx * 0.86, 0.3, zc + dz), 'y', 12, 'chrome', rot=(0, 0, sx * 0.4)))
+    P_.append(box(1.96, 0.55, 0.08, (0, Y + 0.55, -2.7), r=0.03, seg=3, material='paint'))
+    for zc in (1.55, -1.55):
+        P_.append(cyl(0.11, 2.2, (0, 0.0, zc), 'x', 20, 'metalDark'))
+        P_.append(cyl(0.25, 0.3, (0.2, 0.0, zc), 'x', 24, 'metalDark', bevel=0.03))
+    P_.append(box(1.1, 0.3, 0.06, (0, Y + 0.45, 2.58), r=0.02, material='plastic'))
+    for i in range(4):
+        P_.append(box(1.02, 0.025, 0.04, (0, Y + 0.34 + i * 0.075, 2.61), r=0.008, material='chrome'))
+    P_.append(box(2.0, 0.22, 0.25, (0, Y + 0.05, 2.62), r=0.05, material='metalDark'))
+    P_ += lightbar(Y + 1.58, 0.36, 1.6, 10)
+    P_.append(cyl(0.09, 0.8, (0.55, Y + 1.4, -0.45), 'y', 20, 'chrome'))
+    P_.append(cyl(0.09, 0.8, (-0.55, Y + 1.4, -0.45), 'y', 20, 'chrome'))
+    P_.append(box(0.7, 0.32, 0.6, (0, Y + 0.95, 1.6), r=0.06, seg=3, material='chrome'))
+    for i in range(6):
+        P_.append(box(0.62, 0.02, 0.5, (0, Y + 1.12 + i * 0.02, 1.6), r=0, material='metalDark'))
+    P_.append(box(1.8, 0.2, 0.42, (0, Y + 0.92, 0.66), r=0.06, seg=3, material='interior'))
+    for sx in (1, -1):
+        P_ += seat(sx * 0.45, Y + 0.4, -0.15, sport=True)
+        P_.append(plane_uv(1.3, 0.4, (sx * 1.012, Y + 0.5, 0.1), (0, sx * math.pi / 2, 0), 'decal'))
+        P_.append(disc_uv(0.16, (sx * 1.015, Y + 0.55, 0.6), (0, sx * math.pi / 2, 0), 'number'))
+    wh = wheel(0.86, 0.68, 0.45, 'beadlock', 8, 'mt')
+    br = brake(0.86, 0.68, 0.45)
+    sw = steering_wheel(0.18)
+    if pv:
+        render_previews('monster', wh, br, sw, [(1.25, 1.55), (-1.25, 1.55), (1.25, -1.55), (-1.25, -1.55)], -0.8, ((0.4, 1.8, 0.5), -0.45), look=(0, 1.0, 0), dist=10)
+    return finish('monster', P_, wh, br, sw)
+
+# ============================ ТАЙГА 6×6 ============================
+def build_hauler(pv=False):
+    reset()
+    P_ = []
+    cz0, cz1 = 1.9, 3.75
+    def c(z, hw, bot, top):
+        return (z, [(0, bot), (hw - 0.1, bot), (hw, bot + 0.08), (hw, 1.6), (hw - 0.01, top - 0.2), (hw - 0.12, top), (hw * 0.5, top + 0.03), (0, top + 0.035)])
+    cab = loft([c(cz1 + 0.02, 1.1, 0.8, 2.3), c(cz1, 1.16, 0.72, 2.42), c(cz1 - 0.1, 1.2, 0.7, 2.5), c(cz0 + 0.08, 1.2, 0.7, 2.5), c(cz0, 1.16, 0.74, 2.42)],
+               'cab', 'paint', creases={5: 0.7, 2: 0.4}, ring_creases={1: 0.6})
+    subsurf(cab, 2)
+    cskin = dup(cab)
+    boolean(cab, box(2.1, 1.5, 1.6, (0, 1.65, 2.85), r=0.02))
+    def cut(outline, axis, a, b):
+        pr = prism(outline, a, b, axis)
+        P_.append(skin_part(cskin, dup(pr), 'glass', push=-0.012))
+        P_.append(skin_part(cskin, prism(grow2d(outline, 0.04), a, b, axis), 'rubber', push=0.003, minus=dup(pr)))
+        boolean(cab, pr)
+    cut([(-1.02, 1.65), (1.02, 1.65), (1.0, 2.32), (-1.0, 2.32)], 'z', cz1 - 0.5, cz1 + 0.3)
+    cut([(cz1 - 0.2, 1.65), (cz0 + 0.8, 1.65), (cz0 + 0.8, 2.3), (cz1 - 0.3, 2.3)], 'x', -1.5, 1.5)
+    P_ += gaps(cskin, [(0.14, 1.6, 0.008, (sx * 1.2, 1.5, z), (0, 0, 0)) for sx in (1, -1) for z in (cz0 + 0.7, cz1 - 0.08)])
+    for sx in (1, -1):
+        boolean(cab, cyl(0.15, 0.3, (sx * 0.85, 1.15, cz1 + 0.05), 'z', 40))
+    bpy.data.objects.remove(cskin)
+    P_.append(cab)
+    for sx in (1, -1):
+        P_ += headlamp(sx * 0.85, 1.15, cz1 + 0.04, 0.13)
+        P_ += rect_lamp(0.16, 0.08, (sx * 0.85, 0.92, cz1 + 0.02), 'amber')
+        P_ += mirror(sx * 1.16, 2.0, cz1 - 0.15, sx, arm=0.32, h=0.4, w=0.22)
+        P_.append(box(0.4, 0.05, 0.3, (sx * 1.1, 0.55, cz0 + 0.45), r=0.01, material='metalDark'))
+        P_.append(box(0.4, 0.05, 0.3, (sx * 1.1, 0.2, cz0 + 0.45), r=0.01, material='metalDark'))
+        P_.append(box(0.16, 0.32, 7.6, (sx * 0.55, 0.15, 0.2), r=0.02, material='metalDark'))
+        P_.append(cyl(0.28, 1.0, (sx * 0.9, 0.35, 1.0), 'z', 32, 'metalDark', bevel=0.02))
+        for zc in (2.55, -0.9, -2.4):
+            P_.append(box(0.56, 0.06, 1.4, (sx * 1.1, 0.72, zc), r=0.02, material='plastic'))
+        P_ += rect_lamp(0.12, 0.3, (sx * 1.05, 0.55, -3.82), 'tail', rot=(0, math.pi, 0))
+    P_.append(box(1.5, 0.6, 0.05, (0, 1.2, cz1 + 0.06), r=0.02, material='plastic'))
+    for i in range(6):
+        P_.append(box(1.42, 0.03, 0.04, (0, 0.98 + i * 0.09, cz1 + 0.09), r=0.008, material='chrome'))
+    P_.append(box(2.5, 0.4, 0.36, (0, 0.5, cz1 + 0.22), r=0.06, material='metalDark'))
+    P_.append(cyl(0.09, 0.55, (0, 0.52, cz1 + 0.44), 'x', 32, 'metalDark', bevel=0.01))
+    P_.append(cyl(0.075, 0.48, (0, 0.52, cz1 + 0.44), 'x', 32, 'orange'))
+    P_ += lightbar(2.6, cz1 - 0.3, 1.9, 12)
+    P_.append(tube([(-1.22, 0.9, cz0 + 0.2), (-1.22, 2.95, cz0 + 0.2)], 0.07, 'chrome'))
+    P_.append(tube([(1.22, 0.9, cz0 + 0.2), (1.22, 2.7, cz0 + 0.2)], 0.08, 'plastic'))
+    # платформа с брёвнами и стойками
+    P_.append(box(2.4, 0.18, 5.4, (0, 0.78, -1.05), r=0.03, material='metalDark'))
+    for z in (-0.2, -1.4, -2.6, -3.6):
+        for sx in (1, -1):
+            P_.append(box(0.12, 1.5, 0.12, (sx * 1.12, 1.6, z), r=0.02, material='orange'))
+    for row, (yy, n) in enumerate(((1.15, 5), (1.55, 4), (1.93, 3))):
+        for k in range(n):
+            x = (k - (n - 1) / 2) * 0.42
+            P_.append(cyl(0.2, 4.8, (x, yy, -1.6), 'z', 16, 'grille' if False else 'seat', bevel=0.02))
+    P_.append(box(2.3, 0.25, 0.22, (0, 0.5, -3.85), r=0.04, material='metalDark'))
+    # кран-манипулятор за кабиной
+    P_.append(cyl(0.22, 0.6, (0.0, 1.2, 1.4), 'y', 24, 'orange'))
+    P_.append(box(0.3, 0.3, 2.4, (0.0, 1.9, 0.6), r=0.05, material='orange', rot=(-0.5, 0, 0)))
+    P_.append(box(0.24, 0.24, 1.6, (0.0, 2.3, -0.7), r=0.04, material='orange', rot=(0.35, 0, 0)))
+    P_.append(box(1.9, 0.3, 0.42, (0, 1.42, cz1 - 0.38), r=0.06, material='interior'))
+    for sx in (1, -1):
+        P_ += seat(sx * 0.52, 1.22, cz0 + 0.95, tilt=0.15)
+        P_.append(plane_uv(1.7, 0.55, (sx * 1.212, 1.35, cz0 + 0.95), (0, sx * math.pi / 2, 0), 'decal'))
+    wh = wheel(0.62, 0.5, 0.52, 'steel', 8, 'mt')
+    br = brake(0.62, 0.5, 0.52)
+    sw = steering_wheel(0.23)
+    if pv:
+        render_previews('hauler', wh, br, sw, [(1.08, 2.55), (-1.08, 2.55), (1.08, -0.9), (-1.08, -0.9), (1.08, -2.4), (-1.08, -2.4)], -0.45, ((0.55, 1.75, 3.2), -0.9), look=(0, 1.2, 0), dist=13)
+    return finish('hauler', P_, wh, br, sw)
+
+BUILD.update({'trophy': build_trophy, 'hatch': build_hatch, 'monster': build_monster, 'hauler': build_hauler})
+
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     pv = '--preview' in argv

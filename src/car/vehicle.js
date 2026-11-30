@@ -39,6 +39,10 @@ export class Vehicle {
     this.ctrl.indexUpAxis = 1;
     this.ctrl.setIndexForwardAxis = 2;
     this.wheelPos = P.wheels.map(([x, z], i) => ({ x, z, front: i < 2 }));
+    this.nW = P.wheels.length;
+    // оси: пары колёс (лев/прав) по порядку
+    this.axles = [];
+    for (let i = 0; i + 1 < this.nW; i += 2) this.axles.push([i, i + 1]);
     for (const w of this.wheelPos) this.ctrl.addWheel({ x: w.x, y: -0.02, z: w.z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, P.susp.rest, P.wheelR);
 
     this.input = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
@@ -55,10 +59,10 @@ export class Vehicle {
     this.cruise = null;
     this.tcs = true;
     this.speed = 0;
-    this.wheelSpin = [0, 0, 0, 0];
-    this.wheelSlip = [0, 0, 0, 0];
-    this.wheelContact = [false, false, false, false];
-    this.wheelSurface = [0, 0, 0, 0];
+    this.wheelSpin = new Array(this.nW).fill(0);
+    this.wheelSlip = new Array(this.nW).fill(0);
+    this.wheelContact = new Array(this.nW).fill(false);
+    this.wheelSurface = new Array(this.nW).fill(0);
     this.airTime = 0;
     this.applySuspension();
   }
@@ -74,7 +78,7 @@ export class Vehicle {
   applySuspension() {
     const P = this.p, lvl = SUSP_LEVELS[this.suspLevel];
     const r = P.wheelR - (2.2 - this.tirePressure) * 0.022 * (P.wheelR / 0.43);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < this.nW; i++) {
       this.ctrl.setWheelSuspensionRestLength(i, Math.max(0.15, P.susp.rest + lvl.rest));
       this.ctrl.setWheelMaxSuspensionTravel(i, P.susp.travel);
       this.ctrl.setWheelSuspensionStiffness(i, P.susp.stiff * lvl.stiff);
@@ -129,7 +133,7 @@ export class Vehicle {
     this.steer += Math.max(-rate, Math.min(rate, target - this.steer));
 
     let contacts = 0;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < this.nW; i++) {
       const c = ctrl.wheelIsInContact(i);
       this.wheelContact[i] = c;
       if (c) contacts++;
@@ -149,8 +153,8 @@ export class Vehicle {
     const wheelRpm = (absV / this.wheelRadius) * 60 / (2 * Math.PI);
     let rpm = Math.max(E.idle, wheelRpm * ratio);
     let slipAvg = 0;
-    for (let i = 0; i < 4; i++) slipAvg += this.wheelSlip[i];
-    slipAvg /= 4;
+    for (let i = 0; i < this.nW; i++) slipAvg += this.wheelSlip[i];
+    slipAvg /= this.nW;
     if (contacts < 2 || slipAvg > 0.3) rpm = Math.max(rpm, E.idle + throttle * (E.redline - E.idle) * Math.min(1, contacts < 2 ? 1 : slipAvg));
     this.shiftTimer -= dt;
     if (this.gear > 0 && this.shiftTimer <= 0 && contacts >= 2) {
@@ -173,10 +177,12 @@ export class Vehicle {
     const dir = this.gear === -1 ? -1 : 1;
 
     // распределение момента: раздатка + дифференциалы
-    const share = [0, 0, 0, 0];
-    const axles = [[0, 1], [2, 3]];
-    const axleShare = [drv.front, 1 - drv.front];
-    for (let a = 0; a < 2; a++) {
+    const share = new Array(this.nW).fill(0);
+    const axles = this.axles;
+    // передняя ось получает drv.front, остальной момент делится между задними осями
+    const nRear = axles.length - 1;
+    const axleShare = axles.map((_, a) => (a === 0 ? drv.front : (1 - drv.front) / nRear));
+    for (let a = 0; a < axles.length; a++) {
       const [l, r] = axles[a];
       if (axleShare[a] <= 0) continue;
       const cl = this.wheelContact[l], cr = this.wheelContact[r];
@@ -194,7 +200,7 @@ export class Vehicle {
     const T = P.tire;
     const pLow = (2.2 - this.tirePressure) / 1.4;
     let crrSum = 0;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < this.nW; i++) {
       let surf = 0, mu, crr;
       if (this.wheelContact[i]) {
         const cp = ctrl.wheelContactPoint(i);
@@ -229,7 +235,7 @@ export class Vehicle {
     body.resetForces(true);
     body.resetTorques(true);
     const drag = vel.clone().multiplyScalar(-P.drag * vel.length());
-    const rr = fwd.clone().multiplyScalar(-Math.sign(speed) * Math.min(1, absV * 2) * (crrSum / 4) * P.mass * 9.81 * (contacts / 4));
+    const rr = fwd.clone().multiplyScalar(-Math.sign(speed) * Math.min(1, absV * 2) * (crrSum / this.nW) * P.mass * 9.81 * (contacts / this.nW));
     _r.copy(drag).add(rr);
     if (windVec) {
       const rel = windVec.clone().sub(vel);
@@ -259,7 +265,7 @@ export class Vehicle {
 
     ctrl.updateVehicle(dt);
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < this.nW; i++) {
       const si = ctrl.wheelSideImpulse(i) || 0;
       const load = (ctrl.wheelSuspensionForce(i) || 1) * dt;
       const engineSlip = share[i] > 0 ? Math.min(1, Math.abs(engineForce * share[i]) * dt / Math.max(1, load * (ctrl.wheelFrictionSlip(i) || 1))) : 0;

@@ -614,6 +614,22 @@ const GLB_CFG = {
     lights: { head: [0, 0.18, 2.25], headDrop: -0.5, bar: [0, 0.6, 1.75], tail: [0, 0.3, -2.4], reverse: [0, 0.1, -2.45] },
     steer: [[0.38, 0.58, 0.42], -0.5], wipers: [[[0.42, 0.55], [-0.2, 0.55]], 0.47, 0.74, 0.95, 0.02],
   },
+  trophy: {
+    lights: { head: [0, 0.52, 2.95], headDrop: -0.6, bar: [0, 1.6, 0.45], tail: [0, 0.55, -2.95], reverse: [0, 0.3, -2.95] },
+    steer: [[0.45, 1.12, 0.5], -0.45], wipers: [[[0.45, 0.65], [-0.25, 0.65]], 0.9, 0.98, 1.45, 0.34],
+  },
+  hatch: {
+    lights: { head: [0, 0.2, 2.02], headDrop: -0.5, bar: [0, 0.15, 2.1], tail: [0, 0.7, -2.0], reverse: [0, 0.4, -2.0] },
+    steer: [[0.36, 0.6, 0.38], -0.5], wipers: [[[0.4, 0.55], [-0.2, 0.55]], 0.53, 0.6, 1.05, -0.08],
+  },
+  monster: {
+    lights: { head: [0, 1.27, 2.68], headDrop: -1.2, bar: [0, 2.35, 0.4], tail: [0, 1.3, -2.85], reverse: [0, 1.0, -2.85] },
+    steer: [[0.45, 1.85, 0.45], -0.45], wipers: [[[0.45, 0.65], [-0.25, 0.65]], 1.6, 0.93, 2.17, 0.27],
+  },
+  hauler: {
+    lights: { head: [0, 1.15, 3.85], headDrop: -1.0, bar: [0, 2.62, 3.45], tail: [0, 0.55, -3.95], reverse: [0, 0.45, -3.95] },
+    steer: [[0.52, 1.85, 3.2], -0.9], wipers: [[[0.9, 0.85], [-0.05, 0.85]], 1.62, 3.78, 2.32, 3.6],
+  },
 };
 const GLB = {};
 export async function loadCarModels(ids, onProgress) {
@@ -677,7 +693,7 @@ export class CarModel {
       cfg = this.buildFromGLB(glb, GLB_CFG[spec.model]);
     } else {
       const B = new Batch();
-      cfg = BUILDERS[spec.model](this, m, B);
+      cfg = (BUILDERS[spec.model] || buildRaid)(this, m, B);
       B.build(this.root);
       this.buildWheels();
     }
@@ -784,8 +800,9 @@ export class CarModel {
   }
 
   update(dt, state) {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < this.wheels.length; i++) {
       const w = this.wheels[i], s = state.wheels[i];
+      if (!s) continue;
       w.steer.position.y = -0.02 - s.susp;
       w.steer.rotation.y = s.steer;
       w.spin.rotation.x = s.rot * w.side;

@@ -43,9 +43,9 @@ export class TireTracks {
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = 2;
     scene.add(this.mesh);
-    this.last = [null, null, null, null];
+    this.last = new Array(8).fill(null);
     this.now = 0;
-    this.dist = [0, 0, 0, 0];
+    this.dist = new Array(8).fill(0);
   }
 
   // p — точка контакта, right — вектор вбок (единичный), on — оставлять ли след

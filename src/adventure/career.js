@@ -5,7 +5,7 @@ const DEFAULT = {
   xp: 0, level: 1, credits: 15000, skillTotal: 0,
   cars: ['raid'], parts: {}, // parts[carId][key] = [индексы купленных вариантов]
   medals: {}, // id → 0..3 (бронза..золото) и лучший результат
-  best: {}, done: {}, artifacts: [], discovered: [], seenIntro: false,
+  best: {}, done: {}, artifacts: [], discovered: [], seenIntro: false, infinite: false,
 };
 
 export function xpForLevel(l) { return 1000 + 450 * (l - 1); }
@@ -20,7 +20,8 @@ export class Career {
   emit(type, data) { for (const f of this.listeners) f(type, data); }
 
   get level() { return this.s.level; }
-  get credits() { return this.s.credits; }
+  get credits() { return this.s.infinite ? Infinity : this.s.credits; }
+  setInfinite(on) { this.s.infinite = !!on; this.save(); this.emit('credits', 0); }
   get xpInLevel() { return this.s.xp; }
   get xpNeed() { return xpForLevel(this.s.level); }
 
@@ -36,7 +37,7 @@ export class Career {
     this.save();
   }
   addCredits(n) { this.s.credits += Math.round(n); this.save(); this.emit('credits', n); }
-  spend(n) { if (this.s.credits < n) return false; this.s.credits -= n; this.save(); this.emit('credits', -n); return true; }
+  spend(n) { if (this.s.infinite) return true; if (this.s.credits < n) return false; this.s.credits -= n; this.save(); this.emit('credits', -n); return true; }
 
   ownsCar(id) { return this.s.cars.includes(id); }
   buyCar(id, price) { if (this.ownsCar(id)) return true; if (!this.spend(price)) return false; this.s.cars.push(id); this.save(); return true; }

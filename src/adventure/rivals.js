@@ -19,12 +19,12 @@ export class RivalRace {
     this.running = false;
     this.finishOrder = [];
     // соперники на машинах того же класса, что и у игрока, + один на другой
-    const pool = CARS.map((c) => c.id).filter((id) => id !== 'truck');
+    const pool = ['raid', 'buggy', 'gt', 'trophy', 'hatch'];
     const hasDom = typeof document !== 'undefined';
     const labels = hasDom ? document.getElementById('hud') : null;
     for (let i = 0; i < count; i++) {
       const drv = DRIVERS[(seed + i) % DRIVERS.length];
-      const carId = i === 0 ? playerCarId === 'truck' ? 'raid' : playerCarId : pool[(seed + i * 2) % pool.length];
+      const carId = i === 0 ? (pool.includes(playerCarId) ? playerCarId : 'raid') : pool[(seed + i * 2) % pool.length];
       const spec = CARS.find((c) => c.id === carId);
       const tune = { engine: Math.min(3, i), tires: carId === 'gt' ? 2 : spec.tires };
       const params = buildParams(spec, tune);
@@ -153,7 +153,7 @@ export class RivalRace {
       m.root.quaternion.slerpQuaternions(r.prevQ, r.curQ, alpha);
       const ctrl = r.vehicle.ctrl;
       const wheels = [];
-      for (let i = 0; i < 4; i++) wheels.push({ susp: ctrl.wheelSuspensionLength(i) ?? 0.4, steer: ctrl.wheelSteering(i) || 0, rot: (ctrl.wheelRotation(i) || 0) + r.vehicle.wheelSpin[i] });
+      for (let i = 0; i < r.vehicle.nW; i++) wheels.push({ susp: ctrl.wheelSuspensionLength(i) ?? 0.4, steer: ctrl.wheelSteering(i) || 0, rot: (ctrl.wheelRotation(i) || 0) + r.vehicle.wheelSpin[i] });
       m.update(dt, { wheels, steer: r.vehicle.steer, lights: night ? 1 : 0, lightBar: false, braking: r.vehicle.input.brake > 0.2, reversing: false, wipers: false, hazard: false, t });
       // табличка с именем
       v.copy(m.root.position); v.y += 2.6;

@@ -34,4 +34,37 @@ export const ENGINE_PROFILES = {
     pulseMs: 1.6, noise: 0.33, muffler: 800, mufflerThrottle: 3200, body: 135, bodyQ: 0.22, bodyMix: 0.32,
     drive: 2.1, clatter: 0, popChance: 0.06, jitter: 0.01, whine: 0.55, idle: 900, redline: 7800, level: 0.95,
   },
+  // Сайгак: большой V8 с прямоточным выхлопом — громкий и раскатистый
+  trophy: {
+    banks: [
+      { offsets: [0, 0.125, 0.375, 0.625], amps: [1, 0.92, 1, 0.94], pipeMs: 3.8, fb: 0.5, damp: 0.38 },
+      { offsets: [0.25, 0.5, 0.75, 0.875], amps: [0.95, 1, 0.9, 1], pipeMs: 4.1, fb: 0.5, damp: 0.4 },
+    ],
+    pulseMs: 2.3, noise: 0.36, muffler: 650, mufflerThrottle: 2600, body: 105, bodyQ: 0.2, bodyMix: 0.36,
+    drive: 2.3, clatter: 0, popChance: 0.07, jitter: 0.015, whine: 0, idle: 800, redline: 6800, level: 1.0,
+  },
+  // Искра: рядная турбо-четвёрка — звонкая, с хлопками и свистом
+  hatch: {
+    banks: [{ offsets: [0, 0.25, 0.5, 0.75], amps: [1, 0.95, 1, 0.97], pipeMs: 2.1, fb: 0.44, damp: 0.5 }],
+    pulseMs: 1.4, noise: 0.4, muffler: 1000, mufflerThrottle: 3400, body: 170, bodyQ: 0.25, bodyMix: 0.3,
+    drive: 2.4, clatter: 0, popChance: 0.09, jitter: 0.012, whine: 0.7, idle: 950, redline: 7800, level: 0.85,
+  },
+  // Голиаф: огромный V8 с нагнетателем — бас и вой компрессора
+  monster: {
+    banks: [
+      { offsets: [0, 0.125, 0.375, 0.625], amps: [1, 0.9, 1, 0.92], pipeMs: 5.0, fb: 0.58, damp: 0.28 },
+      { offsets: [0.25, 0.5, 0.75, 0.875], amps: [0.93, 1, 0.9, 1], pipeMs: 5.4, fb: 0.56, damp: 0.3 },
+    ],
+    pulseMs: 2.9, noise: 0.3, muffler: 360, mufflerThrottle: 1800, body: 80, bodyQ: 0.18, bodyMix: 0.45,
+    drive: 2.2, clatter: 0, popChance: 0.05, jitter: 0.016, whine: 0.8, idle: 900, redline: 6200, level: 1.15,
+  },
+  // Тайга: V8-дизель грузовика — тяжёлый низкий гул и стук
+  hauler: {
+    banks: [
+      { offsets: [0, 0.125, 0.375, 0.625], amps: [1, 0.97, 1, 0.96], pipeMs: 8.0, fb: 0.62, damp: 0.2 },
+      { offsets: [0.25, 0.5, 0.75, 0.875], amps: [0.97, 1, 0.95, 1], pipeMs: 8.6, fb: 0.6, damp: 0.2 },
+    ],
+    pulseMs: 3.8, noise: 0.2, muffler: 260, mufflerThrottle: 700, body: 58, bodyQ: 0.16, bodyMix: 0.55,
+    drive: 1.5, clatter: 0.7, popChance: 0, jitter: 0.008, whine: 0.3, idle: 600, redline: 2800, level: 1.2,
+  },
 };

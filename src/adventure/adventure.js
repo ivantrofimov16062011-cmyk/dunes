@@ -111,7 +111,7 @@ export class Adventure {
     const c = this.career;
     document.getElementById('cvLevel').textContent = c.level;
     document.getElementById('cvXp').style.width = `${Math.min(100, (c.xpInLevel / c.xpNeed) * 100)}%`;
-    document.getElementById('cvCredits').textContent = `${fmtNum(c.credits)} ₵`;
+    document.getElementById('cvCredits').textContent = c.s.infinite ? '∞ ₵' : `${fmtNum(c.credits)} ₵`;
   }
 
   banner(title, sub = '', t = 3.2) {

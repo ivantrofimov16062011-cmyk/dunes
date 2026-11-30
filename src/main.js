@@ -43,13 +43,13 @@ const RESOLUTIONS = [['auto', 'Авто'], [480, '480p'], [720, '720p'], [1080, 
 const FPS_LIMITS = [[30, '30'], [60, '60'], [120, '120'], [0, 'Макс']];
 const settings = { res: store.get('res', 'auto'), fps: store.get('fps', 60), showFps: store.get('showFps', false) };
 let carId = store.get('car', 'raid');
-if (urlArgs.has('car')) carId = urlArgs.get('car');
 if (!CARS.find((c) => c.id === carId)) carId = 'raid';
 const specOf = (id) => CARS.find((c) => c.id === id);
 const lookOf = (id) => store.get('look.' + id, { paint: specOf(id).paint, rim: 0 });
 const tuneOf = (id) => tuneFor(specOf(id), store.get('tune.' + id, null));
 const career = new Career();
 if (!career.ownsCar(carId)) carId = 'raid';
+if (urlArgs.has('car')) carId = urlArgs.get('car'); // для проверки
 const stockIdx = (spec, key) => (key === 'tires' ? spec.tires : DEFAULT_TUNE[key]);
 
 const $ = (id) => document.getElementById(id);
@@ -159,6 +159,7 @@ async function boot() {
     });
     seg($('setRes'), RESOLUTIONS, settings.res, (v) => { settings.res = v; store.set('res', v); applyResolution(); fillSettings(); });
     seg($('setFps'), FPS_LIMITS, settings.fps, (v) => { settings.fps = v; store.set('fps', v); fillSettings(); });
+    seg($('setInfinite'), [[true, '∞ Вкл'], [false, 'Выкл']], career.s.infinite, (v) => { career.setInfinite(v); fillSettings(); hud.toast(v ? '∞ Бесконечные кредиты включены' : 'Обычные кредиты'); });
     seg($('setShowFps'), [[true, 'Вкл'], [false, 'Выкл']], settings.showFps, (v) => { settings.showFps = v; hud.showFps = v; store.set('showFps', v); fillSettings(); });
     $('resInfo').textContent = `Сейчас: ${resText()} · окно ${innerWidth}×${innerHeight} · качество «${Q.label}»`;
   }
@@ -181,7 +182,7 @@ async function boot() {
     vehicle.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     vehicle.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     physics.update({ x, y, z });
-    for (let i = 0; i < 4; i++) tracks.add(i, null, null, 0, false);
+    for (let i = 0; i < 8; i++) tracks.add(i, null, null, 0, false);
     snap(); prevPos.copy(curPos); prevQ.copy(curQ);
   }
 
@@ -202,9 +203,9 @@ async function boot() {
     scene.add(car.root);
     rig.setCar(params);
     audio.setEngine(specOf(id).model);
-    for (let i = 0; i < 4; i++) tracks.add(i, null, null, 0, false);
+    for (let i = 0; i < 8; i++) tracks.add(i, null, null, 0, false);
     snap(); prevPos.copy(curPos); prevQ.copy(curQ);
-    lastSusp = [0, 0, 0, 0];
+    lastSusp = new Array(8).fill(0);
     window.__game.vehicle = vehicle; window.__game.car = car;
     $('menuCar').textContent = `Машина: ${specOf(id).name}`;
   }
@@ -225,9 +226,9 @@ async function boot() {
     const p = buildParams(spec, tune);
     $('specLine').innerHTML = `<span>${Math.round(st.hp)} л.с.</span><span>${Math.round(p.engine.peak)} Н·м</span><span>${Math.round(p.mass)} кг</span><span>до ~${Math.round(st.top / 5) * 5} км/ч</span><span>${spec.drive.join('/')}</span>`;
     const owned = career.ownsCar(carId);
-    $('garageMoney').textContent = `Баланс: ${Math.round(career.credits).toLocaleString('ru-RU')} ₵ · уровень ${career.level}`;
+    $('garageMoney').textContent = `Баланс: ${career.s.infinite ? '∞' : Math.round(career.credits).toLocaleString('ru-RU')} ₵ · уровень ${career.level}`;
     const price = PRICES.cars[carId];
-    $('garageGo').textContent = owned ? 'Поехали' : `Купить за ${price.toLocaleString('ru-RU')} ₵`;
+    $('garageGo').textContent = owned ? 'Поехали' : career.s.infinite ? 'Взять бесплатно' : `Купить за ${price.toLocaleString('ru-RU')} ₵`;
     const rows = $('tuneRows'); rows.innerHTML = '';
     if (!owned) rows.innerHTML = '<p class="dim small">Купи машину, чтобы ставить на неё тюнинг.</p>';
     for (const t of TUNING) {
@@ -240,7 +241,7 @@ async function boot() {
       seg(sg, t.options.map((o, i) => {
         const have = career.ownsPart(carId, t.key, i, stock);
         const pr = PRICES.parts[t.key][i] || 0;
-        return [i, have || pr === 0 ? o : `${o}<small>${pr.toLocaleString('ru-RU')} ₵</small>`];
+        return [i, have || pr === 0 || career.s.infinite ? o : `${o}<small>${pr.toLocaleString('ru-RU')} ₵</small>`];
       }), tune[t.key], (v) => {
         const pr = PRICES.parts[t.key][v] || 0;
         if (!career.ownsPart(carId, t.key, v, stock) && pr > 0) {
@@ -349,7 +350,7 @@ async function boot() {
   const wind = new THREE.Vector3();
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   const soil = { gravel: 0, rock: 0 };
-  let lastSusp = [0, 0, 0, 0];
+  let lastSusp = new Array(8).fill(0);
   let prevVelAdv = null;
   let t = 0;
   const water = oasisWater();
@@ -465,7 +466,7 @@ async function boot() {
     const ctrl = vehicle.ctrl;
     const wheels = [];
     let rough = 0, impact = 0;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < vehicle.nW; i++) {
       const sl = ctrl.wheelSuspensionLength(i) ?? 0.4;
       rough += Math.abs(sl - lastSusp[i]);
       impact = Math.max(impact, lastSusp[i] - sl);
@@ -498,7 +499,7 @@ async function boot() {
     const right = tmp2.set(-1, 0, 0).applyQuaternion(renderQ).clone();
     const dustMul = Q.dust / 4500;
     let surfGravel = false, anyContact = false, inWater = false;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < vehicle.nW; i++) {
       const c = vehicle.wheelContact[i];
       const cp = c ? ctrl.wheelContactPoint(i) : null;
       if (cp) {
