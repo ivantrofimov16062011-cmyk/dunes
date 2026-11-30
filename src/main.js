@@ -331,8 +331,16 @@ async function boot() {
   }
 
   let prevStorm = false;
+  // окно свёрнуто или скрыто — не рисуем и глушим звук (бережём батарею и не греем Mac)
+  document.addEventListener('visibilitychange', () => {
+    if (!audio.ctx) return;
+    if (document.hidden) audio.ctx.suspend();
+    else if (!state.paused) audio.ctx.resume();
+  });
+  let lastSave = 0;
   function frame(now) {
     requestAnimationFrame(frame);
+    if (document.hidden) { last = now; return; }
     if (settings.fps > 0 && now - last < 1000 / settings.fps - 1.5) return;
     let dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -496,7 +504,7 @@ async function boot() {
         surface: inWater ? 'вода' : soil.rock > 0.5 ? 'скала' : soil.gravel > 0.45 ? 'гравий' : 'песок',
       });
     }
-    if (Math.random() < 0.01) store.set('dirt', state.dirt);
+    if (now - lastSave > 10000) { lastSave = now; store.set('dirt', state.dirt); }
 
     post.render(dt);
     input.endFrame();

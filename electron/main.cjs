@@ -3,8 +3,6 @@ const { app, BrowserWindow, Menu, protocol, net } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-app.commandLine.appendSwitch('ignore-gpu-blocklist');
-app.commandLine.appendSwitch('enable-gpu-rasterization');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
@@ -16,7 +14,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1600, height: 1000, minWidth: 960, minHeight: 600,
     backgroundColor: '#120c08', title: 'Бархан', show: false,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: true },
   });
   win.once('ready-to-show', () => win.show());
   // игра не открывает внешние ссылки и не уходит со своей страницы
