@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "node --test test/vehicle.test.mjs",
     "app": "vite build && electron .",
-    "dist:mac": "vite build && electron-builder --mac --arm64"
+    "dist:mac": "vite build && electron-builder --mac --arm64 --publish never"
   },
   "author": "Barkhan",
   "license": "UNLICENSED",
