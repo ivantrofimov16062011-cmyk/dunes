@@ -10,7 +10,11 @@ import { Landmarks } from './world/landmarks.js';
 import { heightAt, terrainSample, oasisWater, LANDMARKS } from './world/height.js';
 import { Vehicle, SUSP_LEVELS } from './car/vehicle.js';
 import { CarModel, PAINTS, loadCarModels } from './car/carModel.js';
-import { CARS, RIMS, TUNING, buildParams, computeStats, tuneFor } from './car/cars.js';
+import { CARS, RIMS, TUNING, DEFAULT_TUNE, buildParams, computeStats, tuneFor } from './car/cars.js';
+import { Career } from './adventure/career.js';
+import { Adventure } from './adventure/adventure.js';
+import { BigMap } from './adventure/bigmap.js';
+import { PRICES } from './adventure/content.js';
 import { DustSystem, StormSystem } from './fx/particles.js';
 import { TireTracks } from './fx/tracks.js';
 import { Post } from './fx/post.js';
@@ -43,6 +47,9 @@ if (!CARS.find((c) => c.id === carId)) carId = 'raid';
 const specOf = (id) => CARS.find((c) => c.id === id);
 const lookOf = (id) => store.get('look.' + id, { paint: specOf(id).paint, rim: 0 });
 const tuneOf = (id) => tuneFor(specOf(id), store.get('tune.' + id, null));
+const career = new Career();
+if (!career.ownsCar(carId)) carId = 'raid';
+const stockIdx = (spec, key) => (key === 'tires' ? spec.tires : DEFAULT_TUNE[key]);
 
 const $ = (id) => document.getElementById(id);
 const setLoad = (f, text) => { $('loadBar').style.width = `${Math.round(f * 100)}%`; if (text) $('loadText').textContent = text; };
@@ -139,7 +146,7 @@ async function boot() {
     el.innerHTML = '';
     for (const [val, label] of items) {
       const btn = document.createElement('button');
-      btn.textContent = label;
+      btn.innerHTML = label;
       btn.className = val === current ? 'on' : '';
       btn.onclick = () => onPick(val);
       el.appendChild(btn);
@@ -166,6 +173,17 @@ async function boot() {
   $('pauseSettings').onclick = openSettings;
   $('settingsClose').onclick = () => $('settings').classList.add('hidden');
 
+  function teleport(x, z, yaw) {
+    const y = heightAt(x, z) + params.susp.rest + params.wheelR + 0.5;
+    vehicle.body.setTranslation({ x, y, z }, true);
+    vehicle.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
+    vehicle.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    vehicle.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    physics.update({ x, y, z });
+    for (let i = 0; i < 4; i++) tracks.add(i, null, null, 0, false);
+    snap(); prevPos.copy(curPos); prevQ.copy(curQ);
+  }
+
   // ---------- смена машины ----------
   function spawnCar(id) {
     const p = vehicle.body.translation();
@@ -175,7 +193,7 @@ async function boot() {
     scene.remove(car.root);
     car.dispose();
     carId = id;
-    store.set('car', id);
+    if (career.ownsCar(id)) store.set('car', id);
     params = buildParams(specOf(id), tuneOf(id));
     vehicle = new Vehicle(physics, { x: p.x, z: p.z, yaw, y: heightAt(p.x, p.z) + params.susp.rest + params.wheelR + 0.35 }, params);
     car = new CarModel(params, lookOf(id));
@@ -205,13 +223,29 @@ async function boot() {
     }).join('');
     const p = buildParams(spec, tune);
     $('specLine').innerHTML = `<span>${Math.round(st.hp)} л.с.</span><span>${Math.round(p.engine.peak)} Н·м</span><span>${Math.round(p.mass)} кг</span><span>до ~${Math.round(st.top / 5) * 5} км/ч</span><span>${spec.drive.join('/')}</span>`;
+    const owned = career.ownsCar(carId);
+    $('garageMoney').textContent = `Баланс: ${Math.round(career.credits).toLocaleString('ru-RU')} ₵ · уровень ${career.level}`;
+    const price = PRICES.cars[carId];
+    $('garageGo').textContent = owned ? 'Поехали' : `Купить за ${price.toLocaleString('ru-RU')} ₵`;
     const rows = $('tuneRows'); rows.innerHTML = '';
+    if (!owned) rows.innerHTML = '<p class="dim small">Купи машину, чтобы ставить на неё тюнинг.</p>';
     for (const t of TUNING) {
+      if (!owned) break;
       const row = document.createElement('div'); row.className = 'row';
       const lab = document.createElement('label'); lab.textContent = t.name;
       const sg = document.createElement('div'); sg.className = 'seg';
       row.append(lab, sg); rows.appendChild(row);
-      seg(sg, t.options.map((o, i) => [i, o]), tune[t.key], (v) => {
+      const stock = stockIdx(spec, t.key);
+      seg(sg, t.options.map((o, i) => {
+        const have = career.ownsPart(carId, t.key, i, stock);
+        const pr = PRICES.parts[t.key][i] || 0;
+        return [i, have || pr === 0 ? o : `${o}<small>${pr.toLocaleString('ru-RU')} ₵</small>`];
+      }), tune[t.key], (v) => {
+        const pr = PRICES.parts[t.key][v] || 0;
+        if (!career.ownsPart(carId, t.key, v, stock) && pr > 0) {
+          if (!career.buyPart(carId, t.key, v, pr)) { hud.toast(`Не хватает ${(pr - career.credits).toLocaleString('ru-RU')} ₵`); return; }
+          hud.toast(`Куплено: ${t.name} — ${t.options[v]}`);
+        }
         const nt = { ...tune, [t.key]: v };
         store.set('tune.' + carId, nt);
         spawnCar(carId);
@@ -246,11 +280,20 @@ async function boot() {
   $('menuGarage').onclick = openGarage;
   $('pauseGarage').onclick = openGarage;
   $('garageGo').onclick = () => {
+    if (!career.ownsCar(carId)) {
+      const price = PRICES.cars[carId];
+      if (career.buyCar(carId, price)) { hud.toast(`🎉 ${specOf(carId).name} теперь твой!`); fillGarage(); }
+      else hud.toast(`Не хватает ${(price - career.credits).toLocaleString('ru-RU')} ₵ — выигрывай события!`);
+      return;
+    }
     $('garage').classList.add('hidden');
     state.garage = false; rig.garage = false;
     if (!state.running) start(); else $('hud').classList.remove('hidden');
   };
   $('menuCar').textContent = `Машина: ${specOf(carId).name}`;
+  const adventure = new Adventure({ scene, physics, career, hud, audio, spawnYaw: spawn.yaw, teleport: (x, z, yaw) => teleport(x, z, yaw), openGarage: () => openGarage() });
+  const bigMap = new BigMap(adventure);
+  $('pauseMap').onclick = () => { setPause(false); bigMap.show({ x: renderPos.x, z: renderPos.z, heading: 0 }); };
   $('loading').classList.add('hidden');
   $('menu').classList.remove('hidden');
   const start = () => {
@@ -262,6 +305,9 @@ async function boot() {
     state.running = true;
     if (!store.get('helpSeen', false)) { $('help').classList.remove('hidden'); store.set('helpSeen', true); }
     hud.toast('Добро пожаловать в пустыню! F1 — управление', true);
+    setTimeout(() => {
+      if (!career.s.seenIntro) { career.s.seenIntro = true; career.save(); adventure.story('Добро пожаловать на фестиваль BARKHAN FEST! Световые столбы — это события: подъедь, остановись и жми Enter. Tab — карта. За медали, трюки и находки дают опыт и кредиты — на них покупаются машины и тюнинг в палатке-гараже.', '🎪'); }
+    }, 2500);
   };
   $('playBtn').onclick = start;
   $('helpClose').onclick = () => $('help').classList.add('hidden');
@@ -299,15 +345,24 @@ async function boot() {
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   const soil = { gravel: 0, rock: 0 };
   let lastSusp = [0, 0, 0, 0];
+  let prevVelAdv = null;
   let t = 0;
   const water = oasisWater();
   const renderPos = new THREE.Vector3(), renderQ = new THREE.Quaternion();
 
   function handleKeys() {
     const pad = input.pad;
+    if (bigMap.open) {
+      if (input.hit('Tab', 'Escape', 'KeyM')) bigMap.close();
+      return;
+    }
+    if (state.running && !state.paused && !state.garage) {
+      for (const code of ['Enter', 'Backspace', 'KeyR', 'Escape']) if (input.hit(code) && adventure.key(code)) input.pressed.delete(code);
+      if (input.hit('Tab')) { const f = vehicle.forward(new THREE.Vector3()); bigMap.show({ x: renderPos.x, z: renderPos.z, heading: Math.atan2(f.x, -f.z) }); return; }
+    }
     if (input.hit('Escape') || (pad && pad.pause)) {
       if (!$('settings').classList.contains('hidden')) $('settings').classList.add('hidden');
-      else if (state.garage) $('garageGo').click();
+      else if (state.garage) { if (!career.ownsCar(carId)) spawnCar(career.s.cars.includes(store.get('car', 'raid')) ? store.get('car', 'raid') : 'raid'); $('garageGo').click(); }
       else if (state.running) setPause(!state.paused);
     }
     if (input.hit('F1', 'Slash')) $('help').classList.toggle('hidden');
@@ -369,7 +424,8 @@ async function boot() {
       if (pad.steer) steer = pad.steer;
       handbrake = handbrake || pad.handbrake; nitro = nitro || pad.nitro; state.horn = state.horn || pad.horn;
     }
-    if (!playing || state.garage) { throttle = 0; brake = 0; steer = 0; handbrake = true; nitro = false; }
+    if (!playing || state.garage || adventure.inputLocked || bigMap.open) { throttle = 0; brake = 0; steer = 0; handbrake = true; nitro = false; }
+    if (!bigMap.terrain) bigMap.bake(2);
     Object.assign(vehicle.input, { throttle, brake, steer, handbrake, nitro });
 
     // ветер с порывами
@@ -407,6 +463,20 @@ async function boot() {
       wheels.push({ susp: sl, steer: ctrl.wheelSteering(i) || 0, rot: (ctrl.wheelRotation(i) || 0) + vehicle.wheelSpin[i] });
     }
     if (impact > 0.05) audio.thump(impact * 6);
+    {
+      const lv2 = vehicle.body.linvel();
+      const v3 = new THREE.Vector3(lv2.x, lv2.y, lv2.z);
+      const dv = prevVelAdv ? v3.distanceTo(prevVelAdv) : 0;
+      prevVelAdv = v3;
+      const f = new THREE.Vector3(0, 0, 1).applyQuaternion(renderQ);
+      const flatV = Math.hypot(v3.x, v3.z);
+      let slipDeg = 0;
+      if (flatV > 3) slipDeg = Math.acos(Math.max(-1, Math.min(1, (v3.x * f.x + v3.z * f.z) / (flatV * Math.hypot(f.x, f.z) + 1e-6)))) * 180 / Math.PI;
+      if (playing && !state.garage) adventure.update(dt, {
+        pos: renderPos, fwd: f, vel: v3, speedKmh: v3.length() * 3.6, contacts: vehicle.wheelContact.filter(Boolean).length,
+        airTime: vehicle.airTime, impact: dv / 20, slipDeg,
+      });
+    }
     const reversing = vehicle.gear === -1 && vehicle.input.brake > 0.1;
     const braking = !reversing && (brake > 0.1 || handbrake);
     car.update(dt, { wheels, steer: vehicle.steer, lights: state.lights, lightBar: state.lightBar, braking, reversing, wipers: state.wipers, hazard: state.hazard, t });
@@ -517,7 +587,7 @@ async function boot() {
     input.endFrame();
   }
   requestAnimationFrame(frame);
-  window.__game = { vehicle, car, atmos, rig, state, terrain, renderer, camera, scene, hud, settings, spawnCar, openGarage };
+  window.__game = { vehicle, car, atmos, rig, state, terrain, renderer, camera, scene, hud, settings, spawnCar, openGarage, adventure, career, bigMap, teleport };
 }
 
 boot().catch((e) => {
