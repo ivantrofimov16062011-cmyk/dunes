@@ -1,11 +1,14 @@
-// Звук на WebAudio: мотор, песок под колёсами, ветер, гудок, турбо, удары, радио.
+// Звук на WebAudio: мотор (физическая модель в AudioWorklet), песок, ветер, гудок, турбо, удары, радио.
+import engineWorkletUrl from './engineWorklet.js?url';
+import { ENGINE_PROFILES } from './engineProfiles.js';
 export const STATIONS = ['Выкл', 'Караван FM', 'Ночная дюна', 'Пульс 4x4'];
 
 export class AudioEngine {
-  constructor() { this.ready = false; this.station = 1; this.volume = 0.8; }
+  constructor() { this.ready = false; this.station = 1; this.volume = 0.8; this.mix = { engine: 1, sfx: 1, music: 1 }; this.profile = 'raid'; this.lastGear = 1; this.lastThr = 0; }
 
-  start() {
-    if (this.ready) return;
+  async start() {
+    if (this.ready || this.starting) return;
+    this.starting = true;
     const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     this.master = ctx.createGain(); this.master.gain.value = this.volume;
     const comp = ctx.createDynamicsCompressor();
@@ -20,56 +23,71 @@ export class AudioEngine {
     this.noiseBuf = buf;
     const noise = () => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.start(); return s; };
 
-    // мотор
-    this.eGain = ctx.createGain(); this.eGain.gain.value = 0;
-    this.eFilter = ctx.createBiquadFilter(); this.eFilter.type = 'lowpass'; this.eFilter.frequency.value = 600; this.eFilter.Q.value = 2;
-    const shaper = ctx.createWaveShaper();
-    const curve = new Float32Array(1024);
-    for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 2.5); }
-    shaper.curve = curve;
-    this.o1 = ctx.createOscillator(); this.o1.type = 'sawtooth';
-    this.o2 = ctx.createOscillator(); this.o2.type = 'square';
-    this.o3 = ctx.createOscillator(); this.o3.type = 'sine';
-    const g1 = ctx.createGain(); g1.gain.value = 0.5;
-    const g2 = ctx.createGain(); g2.gain.value = 0.25;
-    const g3 = ctx.createGain(); g3.gain.value = 0.7;
-    this.o1.connect(g1).connect(shaper); this.o2.connect(g2).connect(shaper); this.o3.connect(g3).connect(this.eFilter);
-    const intake = noise(); const iF = ctx.createBiquadFilter(); iF.type = 'bandpass'; iF.frequency.value = 900; iF.Q.value = 1.5;
+    // шины: мотор, эффекты, музыка
+    this.engineBus = ctx.createGain(); this.engineBus.gain.value = this.mix.engine; this.engineBus.connect(this.master);
+    this.sfxBus = ctx.createGain(); this.sfxBus.gain.value = this.mix.sfx; this.sfxBus.connect(this.master);
+    this.musicBus = ctx.createGain(); this.musicBus.gain.value = this.mix.music; this.musicBus.connect(this.master);
+    // мотор: физическая модель
+    try {
+      await ctx.audioWorklet.addModule(engineWorkletUrl);
+      this.engine = new AudioWorkletNode(ctx, 'engine-processor', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: ENGINE_PROFILES[this.profile] });
+      this.engineTone = ctx.createBiquadFilter(); this.engineTone.type = 'lowpass'; this.engineTone.frequency.value = 9000;
+      this.engine.connect(this.engineTone).connect(this.engineBus);
+    } catch (e) { console.warn('Звук мотора недоступен', e); }
+    // впуск: шипение воздуха на газу
+    const intake = noise(); const iF = ctx.createBiquadFilter(); iF.type = 'bandpass'; iF.frequency.value = 1400; iF.Q.value = 0.9;
     this.intakeGain = ctx.createGain(); this.intakeGain.gain.value = 0;
-    intake.connect(iF).connect(this.intakeGain).connect(this.eFilter);
-    shaper.connect(this.eFilter).connect(this.eGain).connect(this.master);
-    [this.o1, this.o2, this.o3].forEach((o) => o.start());
+    intake.connect(iF).connect(this.intakeGain).connect(this.engineBus);
+    // сброс давления турбины
+    this.blowGain = ctx.createGain(); this.blowGain.gain.value = 0;
+    const bn = noise(); const bf = ctx.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 3200; bf.Q.value = 0.8;
+    bn.connect(bf).connect(this.blowGain).connect(this.sfxBus);
 
     // песок / шины
     const tn = noise();
     this.tFilter = ctx.createBiquadFilter(); this.tFilter.type = 'bandpass'; this.tFilter.frequency.value = 1100; this.tFilter.Q.value = 0.7;
     this.tGain = ctx.createGain(); this.tGain.gain.value = 0;
-    tn.connect(this.tFilter).connect(this.tGain).connect(this.master);
+    tn.connect(this.tFilter).connect(this.tGain).connect(this.sfxBus);
     // ветер
     const wn = noise();
     this.wFilter = ctx.createBiquadFilter(); this.wFilter.type = 'lowpass'; this.wFilter.frequency.value = 400; this.wFilter.Q.value = 3;
     this.wGain = ctx.createGain(); this.wGain.gain.value = 0;
-    wn.connect(this.wFilter).connect(this.wGain).connect(this.master);
+    wn.connect(this.wFilter).connect(this.wGain).connect(this.sfxBus);
     // гудок
     this.hornGain = ctx.createGain(); this.hornGain.gain.value = 0;
     const hf = ctx.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 1800;
     for (const f of [392, 494]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; o.connect(hf); o.start(); }
-    hf.connect(this.hornGain).connect(this.master);
+    hf.connect(this.hornGain).connect(this.sfxBus);
     // турбо-свист нитро
     this.turbo = ctx.createOscillator(); this.turbo.type = 'sine'; this.turbo.frequency.value = 2000;
     this.turboGain = ctx.createGain(); this.turboGain.gain.value = 0;
-    this.turbo.connect(this.turboGain).connect(this.master); this.turbo.start();
+    this.turbo.connect(this.turboGain).connect(this.sfxBus); this.turbo.start();
     const nn = noise(); const nf = ctx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 2500;
     this.nitroHiss = ctx.createGain(); this.nitroHiss.gain.value = 0;
-    nn.connect(nf).connect(this.nitroHiss).connect(this.master);
+    nn.connect(nf).connect(this.nitroHiss).connect(this.sfxBus);
 
     // радио
     this.radioBus = ctx.createGain(); this.radioBus.gain.value = 0.35;
     const rf = ctx.createBiquadFilter(); rf.type = 'peaking'; rf.frequency.value = 2500; rf.gain.value = 3;
-    this.radioBus.connect(rf).connect(this.master);
+    this.radioBus.connect(rf).connect(this.musicBus);
     this.nextNote = ctx.currentTime + 0.1;
     this.step = 0;
     this.ready = true;
+    this.starting = false;
+  }
+
+  setEngine(model) {
+    this.profile = model;
+    if (this.engine) this.engine.port.postMessage(ENGINE_PROFILES[model] || ENGINE_PROFILES.raid);
+  }
+
+  setMix(mix) {
+    Object.assign(this.mix, mix);
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.engineBus.gain.setTargetAtTime(this.mix.engine, t, 0.05);
+    this.sfxBus.gain.setTargetAtTime(this.mix.sfx, t, 0.05);
+    this.musicBus.gain.setTargetAtTime(this.mix.music, t, 0.05);
   }
 
   setStation(i) { this.station = i; if (this.ctx) this.nextNote = this.ctx.currentTime + 0.05; }
@@ -80,22 +98,34 @@ export class AudioEngine {
     const s = ctx.createBufferSource(); s.buffer = this.noiseBuf;
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 180;
     const g = ctx.createGain(); g.gain.setValueAtTime(Math.min(1.2, strength), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random()); s.stop(t + 0.4);
+    s.connect(f).connect(g).connect(this.sfxBus); s.start(t, Math.random()); s.stop(t + 0.4);
   }
 
   update(dt, st) {
     if (!this.ready) return;
     const t = this.ctx.currentTime;
     const k = 0.05;
-    const snd = st.sound || { mult: 3, cut: 1, gain: 1 };
-    const f = (st.rpm / 60) * snd.mult;
-    this.o1.frequency.setTargetAtTime(f, t, k);
-    this.o2.frequency.setTargetAtTime(f * 0.5, t, k);
-    this.o3.frequency.setTargetAtTime(f * 0.25, t, k);
-    this.eFilter.frequency.setTargetAtTime((350 + st.throttle * 1800 + st.rpm * 0.25) * snd.cut, t, k);
-    const inside = st.inside ? 0.75 : 1;
-    this.eGain.gain.setTargetAtTime((0.05 + st.throttle * 0.11 + st.rpm / st.redline * 0.05) * inside * snd.gain, t, k);
-    this.intakeGain.gain.setTargetAtTime(st.throttle * 0.12, t, k);
+    const inside = st.inside ? 0.72 : 1;
+    let thr = st.throttle;
+    // переключение передачи: короткий провал газа
+    if (st.gear !== this.lastGear) { if (st.gear > this.lastGear && this.lastGear > 0) this.shiftT = t + 0.13; this.lastGear = st.gear; }
+    if (this.shiftT && t < this.shiftT) thr = 0.04;
+    if (this.engine) {
+      const P = this.engine.parameters;
+      P.get('rpm').setTargetAtTime(st.rpm, t, 0.02);
+      P.get('throttle').setTargetAtTime(thr, t, 0.03);
+      P.get('boost').setTargetAtTime(st.turbo || this.profile === 'gt' || this.profile === 'truck' ? thr * Math.min(1, st.rpm / st.redline * 1.3) : 0, t, 0.25);
+      P.get('gain').setTargetAtTime(0.55 * inside, t, 0.05);
+      this.engineTone.frequency.setTargetAtTime(st.inside ? 2600 : 9000, t, 0.1);
+    }
+    // свист сброса турбины, когда резко отпустили газ
+    if ((st.turbo || this.profile === 'gt') && this.lastThr > 0.7 && st.throttle < 0.15 && st.rpm > st.redline * 0.45) {
+      this.blowGain.gain.cancelScheduledValues(t);
+      this.blowGain.gain.setValueAtTime(0.09, t);
+      this.blowGain.gain.exponentialRampToValueAtTime(0.0005, t + 0.45);
+    }
+    this.lastThr = st.throttle;
+    this.intakeGain.gain.setTargetAtTime(st.throttle * 0.05 * (st.rpm / st.redline), t, k);
     const roll = Math.min(1, st.speed / 30);
     this.tGain.gain.setTargetAtTime((st.slip * 0.35 + roll * (st.gravel ? 0.12 : 0.05)) * (st.contact ? 1 : 0) * inside, t, 0.06);
     this.tFilter.frequency.setTargetAtTime(st.gravel ? 2200 : 900 + st.slip * 600, t, 0.1);
@@ -104,7 +134,7 @@ export class AudioEngine {
     this.wFilter.frequency.setTargetAtTime(300 + st.storm * 700 + roll * 500 + Math.sin(t * 0.7) * 120, t, 0.3);
     this.hornGain.gain.setTargetAtTime(st.horn ? 0.16 : 0, t, 0.02);
     const spool = st.turbo ? st.throttle * Math.min(1, st.rpm / st.redline * 1.4) : 0;
-    this.turboGain.gain.setTargetAtTime(st.nitro ? 0.035 : spool * 0.018, t, 0.08);
+    this.turboGain.gain.setTargetAtTime(st.nitro ? 0.03 : spool * 0.012, t, 0.08);
     this.turbo.frequency.setTargetAtTime(st.nitro ? 3200 : 1400 + spool * 2600, t, 0.2);
     this.nitroHiss.gain.setTargetAtTime(st.nitro ? 0.08 : 0, t, 0.05);
     this.radioBus.gain.setTargetAtTime(st.inside ? 0.45 : 0.25, t, 0.2);

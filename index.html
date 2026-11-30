@@ -21,7 +21,7 @@
     <div class="panel menuPanel">
       <button id="playBtn" class="big">Поехали</button>
       <button id="menuGarage">🔧 Гараж и тюнинг</button>
-      <button id="menuSettings">⚙️ Настройки графики</button>
+      <button id="menuSettings">⚙️ Настройки</button>
       <button id="menuHelp">🎮 Управление</button>
       <p class="dim small" id="menuCar"></p>
     </div>
@@ -47,12 +47,15 @@
 
   <div id="settings" class="screen overlay hidden">
     <div class="panel menuPanel settingsPanel">
-      <h2>Настройки графики</h2>
+      <h2>Настройки</h2>
       <div class="row"><label>Качество</label><div id="setQuality" class="seg"></div></div>
       <div class="row"><label>Разрешение</label><div id="setRes" class="seg"></div></div>
       <div class="row"><label>Лимит FPS</label><div id="setFps" class="seg"></div></div>
       <div class="row"><label>Счётчик FPS</label><div id="setShowFps" class="seg"></div></div>
       <div class="row"><label>Громкость</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.8" /></div>
+      <div class="row"><label>Мотор</label><input id="volEngine" type="range" min="0" max="1.5" step="0.05" value="1" /></div>
+      <div class="row"><label>Эффекты</label><input id="volSfx" type="range" min="0" max="1.5" step="0.05" value="1" /></div>
+      <div class="row"><label>Музыка</label><input id="volMusic" type="range" min="0" max="1.5" step="0.05" value="1" /></div>
       <p class="dim small" id="resInfo"></p>
       <p class="dim small">Качество меняет дальность прорисовки, тени и частицы (игра перезапустится). Разрешение и FPS меняются сразу. Для MacBook Air советуем качество «Высокая», 1080p и 60 FPS.</p>
       <button id="settingsClose" class="big">Готово</button>
@@ -115,7 +118,7 @@
       <h2>Пауза</h2>
       <button id="resumeBtn" class="big">Продолжить</button>
       <button id="pauseGarage">🔧 Гараж и тюнинг</button>
-      <button id="pauseSettings">⚙️ Настройки графики</button>
+      <button id="pauseSettings">⚙️ Настройки</button>
       <button id="helpBtn">🎮 Управление</button>
     </div>
   </div>

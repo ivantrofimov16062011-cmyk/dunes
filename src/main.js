@@ -104,6 +104,8 @@ async function boot() {
   rig.setCar(params);
   const audio = new AudioEngine();
   audio.volume = store.get('volume', 0.8);
+  audio.mix = { engine: store.get('mixEngine', 1), sfx: store.get('mixSfx', 1), music: store.get('mixMusic', 1) };
+  audio.profile = specOf(carId).model;
   const hud = new Hud();
 
   // начальная загрузка мира
@@ -155,6 +157,10 @@ async function boot() {
   hud.showFps = settings.showFps;
   $('vol').value = audio.volume;
   $('vol').oninput = (e) => { audio.volume = +e.target.value; if (audio.master) audio.master.gain.value = audio.volume; store.set('volume', audio.volume); };
+  for (const [id, key, mixKey] of [['volEngine', 'mixEngine', 'engine'], ['volSfx', 'mixSfx', 'sfx'], ['volMusic', 'mixMusic', 'music']]) {
+    $(id).value = audio.mix[mixKey];
+    $(id).oninput = (e) => { audio.setMix({ [mixKey]: +e.target.value }); store.set(key, +e.target.value); };
+  }
   const openSettings = () => { fillSettings(); $('settings').classList.remove('hidden'); };
   $('menuSettings').onclick = openSettings;
   $('pauseSettings').onclick = openSettings;
@@ -176,6 +182,7 @@ async function boot() {
     car.setShadowedHeadlights(Q.headShadow);
     scene.add(car.root);
     rig.setCar(params);
+    audio.setEngine(specOf(id).model);
     for (let i = 0; i < 4; i++) tracks.add(i, null, null, 0, false);
     snap(); prevPos.copy(curPos); prevQ.copy(curQ);
     lastSusp = [0, 0, 0, 0];
@@ -488,7 +495,7 @@ async function boot() {
     audio.update(dt, {
       rpm: vehicle.rpm, throttle: vehicle.input.throttle || (vehicle.cruise !== null ? 0.4 : 0), speed: speedAbs, slip: slipSum / 4,
       gravel: surfGravel, contact: anyContact, storm: atmo.uStorm.value, horn: state.horn, nitro: vehicle.nitroActive, inside: rig.inside,
-      sound: params.sound, redline: params.engine.redline, turbo: params.turbo,
+      sound: params.sound, redline: params.engine.redline, turbo: params.turbo, gear: vehicle.gear,
     });
 
     // HUD
