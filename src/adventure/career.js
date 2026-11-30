@@ -5,7 +5,7 @@ const DEFAULT = {
   xp: 0, level: 1, credits: 15000, skillTotal: 0,
   cars: ['raid'], parts: {}, // parts[carId][key] = [индексы купленных вариантов]
   medals: {}, // id → 0..3 (бронза..золото) и лучший результат
-  best: {}, done: {}, artifacts: [], discovered: [], seenIntro: false, infinite: false,
+  best: {}, done: {}, artifacts: [], discovered: [], seenIntro: false, infinite: true, infiniteChosen: false,
 };
 
 export function xpForLevel(l) { return 1000 + 450 * (l - 1); }
@@ -14,6 +14,8 @@ export class Career {
   constructor() {
     this.listeners = [];
     try { this.s = { ...DEFAULT, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch { this.s = structuredClone(DEFAULT); }
+    // бесконечные кредиты включены, пока игрок сам их не выключит
+    if (!this.s.infiniteChosen) this.s.infinite = true;
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* нет хранилища */ } }
   on(fn) { this.listeners.push(fn); }
@@ -21,7 +23,7 @@ export class Career {
 
   get level() { return this.s.level; }
   get credits() { return this.s.infinite ? Infinity : this.s.credits; }
-  setInfinite(on) { this.s.infinite = !!on; this.save(); this.emit('credits', 0); }
+  setInfinite(on) { this.s.infinite = !!on; this.s.infiniteChosen = true; this.save(); this.emit('credits', 0); }
   get xpInLevel() { return this.s.xp; }
   get xpNeed() { return xpForLevel(this.s.level); }
 
