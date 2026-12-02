@@ -95,3 +95,17 @@ export const ENGINE_PROFILES = {
     drive: 2.1, clatter: 0, popChance: 0.04, jitter: 0.01, whine: 1.0, idle: 900, redline: 7200, level: 1.1,
   },
 };
+
+// тюнинг меняет голос: выхлоп громче и звонче, с хлопками; турбины свистят, компрессор воет
+export function tuneProfile(base, mods = {}) {
+  const p = structuredClone(base);
+  const e = mods.exhaust || 0, ind = mods.induction || 0;
+  p.muffler *= [1, 1.25, 1.6, 1.9][e];
+  p.mufflerThrottle *= [1, 1.15, 1.35, 1.5][e];
+  p.level *= [1, 1.1, 1.22, 1.3][e];
+  p.noise *= [1, 1.08, 1.18, 1.28][e];
+  p.popChance += [0, 0.03, 0.08, 0.12][e];
+  p.bodyMix *= [1, 0.95, 0.85, 0.78][e];
+  if (ind) p.whine = Math.max(p.whine, [0, 0.6, 0.85, 0.75, 1.3][ind]);
+  return p;
+}

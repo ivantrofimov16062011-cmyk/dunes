@@ -3,7 +3,9 @@
 // Все характеристики приходят из параметров машины (cars.js + тюнинг).
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { terrainSample, heightAt, surfaceOf } from '../world/height.js';
+// насколько жарко в мире (для потери мощности без охлаждения)
+const HOT = { desert: 1, jungle: 0.8, moscow: 0.3, taiga: 0 };
+import { terrainSample, heightAt, surfaceOf, worldId } from '../world/height.js';
 import { DRIVE, torqueAt } from './cars.js';
 
 export const SUSP_LEVELS = [
@@ -43,6 +45,7 @@ export class Vehicle {
     // оси: пары колёс (лев/прав) по порядку
     this.axles = [];
     for (let i = 0; i + 1 < this.nW; i += 2) this.axles.push([i, i + 1]);
+    this.axleZ = this.axles.map(([l]) => this.wheelPos[l].z);
     for (const w of this.wheelPos) this.ctrl.addWheel({ x: w.x, y: -0.02, z: w.z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, P.susp.rest, P.wheelR);
 
     this.input = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false };
@@ -130,7 +133,8 @@ export class Vehicle {
 
     const maxSteer = P.steer / (1 + absV / 22);
     const target = -inp.steer * maxSteer;
-    const rate = (Math.abs(target) > Math.abs(this.steer) ? 2.6 : 4.0) * dt;
+    const resp = (P.steerResp || 1) * (1 - (P.toe || 0) * 0.8);
+    const rate = (Math.abs(target) > Math.abs(this.steer) ? 2.6 : 4.0) * dt * resp;
     this.steer += Math.max(-rate, Math.min(rate, target - this.steer));
 
     let contacts = 0;
@@ -160,19 +164,21 @@ export class Vehicle {
     this.shiftTimer -= dt;
     if (this.gear > 0 && this.shiftTimer <= 0 && contacts >= 2) {
       const r = wheelRpm * P.gears[this.gear - 1] * P.final * range;
-      if (r > E.redline * 0.9 && this.gear < nG) { this.gear++; this.shiftTimer = 0.45; }
+      if (r > E.redline * 0.9 && this.gear < nG) { this.gear++; this.shiftTimer = P.shiftTime ?? 0.45; }
       else if (this.gear > 1) {
         const down = wheelRpm * P.gears[this.gear - 2] * P.final * range;
-        if (down < E.redline * (throttle > 0.7 ? 0.72 : 0.55)) { this.gear--; this.shiftTimer = 0.35; }
+        if (down < E.redline * (throttle > 0.7 ? 0.72 : 0.55)) { this.gear--; this.shiftTimer = (P.shiftTime ?? 0.45) * 0.78; }
       }
     }
-    this.rpm += (Math.min(E.redline, rpm) - this.rpm) * Math.min(1, dt * 12);
+    this.rpm += (Math.min(E.redline, rpm) - this.rpm) * Math.min(1, dt * (P.rpmRate || 12));
 
-    const shifting = this.shiftTimer > 0.25;
+    const shifting = this.shiftTimer > (P.shiftTime ?? 0.45) * 0.55;
     let engineForce = shifting ? 0 : (torqueAt(P, this.rpm) * ratio * 0.85 / this.wheelRadius) * throttle;
     // отсечка по реальной скорости колёс (а не по оборотам при пробуксовке) — иначе машина «тупит» на старте
     if (wheelRpm * ratio >= E.redline - 20) engineForce *= 0.2;
     if (this.gear === -1 && speed < -9) engineForce *= 0.1;
+    // жара: без охлаждения мотор теряет мощность в пустыне и джунглях
+    engineForce *= 1 - (P.heatLoss || 0) * HOT[worldId] ;
     this.nitroActive = inp.nitro && this.nitro > 0.01 && this.gear > 0 && throttle > 0.1;
     if (this.nitroActive) { this.nitro = Math.max(0, this.nitro - dt * 0.18 / P.nitroCap); engineForce += P.nitro; }
     else this.nitro = Math.min(1, this.nitro + dt * 0.05);
@@ -183,16 +189,17 @@ export class Vehicle {
     const axles = this.axles;
     // передняя ось получает drv.front, остальной момент делится между задними осями
     const nRear = axles.length - 1;
-    const axleShare = axles.map((_, a) => (a === 0 ? drv.front : (1 - drv.front) / nRear));
+    const front = drv.front > 0 && P.awdFront != null ? P.awdFront : drv.front;
+    const axleShare = axles.map((_, a) => (a === 0 ? front : (1 - front) / nRear));
     for (let a = 0; a < axles.length; a++) {
       const [l, r] = axles[a];
       if (axleShare[a] <= 0) continue;
       const cl = this.wheelContact[l], cr = this.wheelContact[r];
-      if (this.diffLock) {
+      if (this.diffLock || P.diff === 2) {
         const n = (cl ? 1 : 0) + (cr ? 1 : 0);
         if (n) { if (cl) share[l] = axleShare[a] / n; if (cr) share[r] = axleShare[a] / n; }
       } else {
-        const k = cl && cr ? 0.5 : 0.08;
+        const k = cl && cr ? 0.5 : P.diff === 1 ? 0.4 : 0.08; // самоблок передаёт момент на колесо с опорой
         share[l] = axleShare[a] * (cl ? k : 0);
         share[r] = axleShare[a] * (cr ? k : 0);
       }
@@ -226,7 +233,12 @@ export class Vehicle {
       else if (surf === 8) { mu = 0.22 * T.snow; crr = 0.008; }
       else { mu = 1.05 * T.rock; crr = 0.015 + 0.01 * pLow; }
       if (drv.low) mu *= 1.05;
+      if (surf === 8 && T.ice) mu *= T.ice;
       let side = 1.0 - pLow * 0.25;
+      const cam = Math.abs(P.camber || 0);
+      side *= 1 + 0.06 * Math.min(cam, 2.5) - 0.05 * Math.max(0, cam - 2.5);
+      mu *= 1 - 0.015 * cam;
+      if (!this.wheelPos[i].front) side *= 1 + Math.max(0, P.toe || 0) * 0.35;
       if (inp.handbrake && !this.wheelPos[i].front) { mu *= 0.55; side *= 0.45; }
       ctrl.setWheelFrictionSlip(i, mu);
       ctrl.setWheelSideFrictionStiffness(i, side);
@@ -239,7 +251,8 @@ export class Vehicle {
         if (lim > 0 && Math.abs(f) > lim) f = Math.sign(f) * lim;
       }
       ctrl.setWheelEngineForce(i, f);
-      let b = brake * P.brake;
+      const bias = P.brakeBias ?? 0.5;
+      let b = brake * P.brake * (this.wheelPos[i].front ? bias : 1 - bias) * 2;
       if (inp.handbrake && !this.wheelPos[i].front) b = P.brake * 1.6;
       if (throttle < 0.02 && brake < 0.02 && !inp.handbrake) b = this.gear === 0 ? 0 : P.brake * 0.016;
       ctrl.setWheelBrake(i, f !== 0 && b < P.brake * 0.03 ? 0 : b);
@@ -262,17 +275,25 @@ export class Vehicle {
       if (depth > 0) { const k = Math.min(1.6, depth) * P.mass * 0.9; _r.addScaledVector(vel, -k); _r.y += Math.min(1.6, depth) * P.mass * 3.5; }
     }
     // прижимная сила антикрыльев и днища: растёт с квадратом скорости, даёт сцепление на 300+ км/ч
-    if (P.downforce && contacts > 0) {
-      const up = this.up(_u);
-      const df = P.downforce * speed * speed;
-      _r.addScaledVector(up, -df);
-    }
     body.addForce({ x: _r.x, y: _r.y, z: _r.z }, true);
+    // прижим антикрыла и сплиттера: отдельно на переднюю и заднюю ось — меняет баланс в поворотах
+    if (contacts > 0 && (P.dfFront || P.dfRear)) {
+      const v2 = speed * speed;
+      const t = body.translation();
+      const zF = this.axleZ[0], zR = this.axleZ[this.axleZ.length - 1];
+      for (const [k, z] of [[P.dfFront || 0, zF], [P.dfRear || 0, zR]]) {
+        if (!k) continue;
+        const f = k * v2;
+        body.addForceAtPoint({ x: up.x * -f, y: up.y * -f, z: up.z * -f }, { x: t.x + fwd.x * z, y: t.y + fwd.y * z, z: t.z + fwd.z * z }, true);
+      }
+    }
 
-    for (const [l, r] of axles) {
+    for (let a = 0; a < axles.length; a++) {
+      const [l, r] = axles[a];
       if (!this.wheelContact[l] || !this.wheelContact[r]) continue;
       const sl = ctrl.wheelSuspensionLength(l) ?? 0, sr = ctrl.wheelSuspensionLength(r) ?? 0;
-      const diff = (sl - sr) * P.antiRoll;
+      const arK = a === 0 ? (P.arFront ?? P.antiRoll) : (P.arRear ?? P.antiRoll);
+      const diff = (sl - sr) * arK;
       const hl = ctrl.wheelHardPoint(l), hr = ctrl.wheelHardPoint(r);
       if (hl && hr) {
         body.addForceAtPoint({ x: up.x * -diff, y: up.y * -diff, z: up.z * -diff }, hl, true);

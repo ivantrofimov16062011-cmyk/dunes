@@ -187,3 +187,25 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 6px; margin-right: 3p
 .worldCard i { font-style: normal; font-size: 34px; } .worldCard b { font-size: 18px; } .worldCard span { font-size: 13px; color: var(--dim); }
 .worldCard.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
 #worlds { z-index: 30; }
+
+/* гараж: вкладки тюнинга, ползунки, сетапы */
+.tuneTabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tuneTabs button { flex: 1 1 auto; padding: 6px 8px; font-size: 12px; }
+.tuneTabs button.on { background: var(--accent); color: #2a1406; border-color: transparent; font-weight: 700; }
+.tuneRows { display: flex; flex-direction: column; gap: 6px; }
+.tuneRows .part { display: flex; flex-direction: column; gap: 3px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.tuneRows .part .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tuneRows .part .head b { font-size: 13px; }
+.tuneRows .part .hint { font-size: 11px; opacity: 0.6; }
+.tuneRows .part .seg { justify-content: flex-start; }
+.tuneRows .slider { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; padding: 4px 0; }
+.tuneRows .slider input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.tuneRows .slider .ends { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 10px; opacity: 0.55; margin-top: -2px; }
+.tuneRows .slider .val { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--accent2); }
+.tuneRows .pick { display: flex; align-items: center; gap: 8px; }
+.tuneRows input[type=color] { width: 34px; height: 26px; border: none; background: none; padding: 0; }
+.tuneRows input[type=text] { width: 64px; background: rgba(0,0,0,0.3); color: inherit; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; padding: 4px 6px; font: inherit; }
+.setups { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px; align-items: center; }
+.setups .slotName { font-size: 12px; opacity: 0.8; }
+.specLine span.delta-up { color: #7ee08a; }
+.specLine span.delta-down { color: #ff6b5a; }

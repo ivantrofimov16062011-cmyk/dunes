@@ -1,6 +1,6 @@
 // Звук на WebAudio: мотор (физическая модель в AudioWorklet), песок, ветер, гудок, турбо, удары, радио.
 import engineWorkletUrl from './engineWorklet.js?url';
-import { ENGINE_PROFILES } from './engineProfiles.js';
+import { ENGINE_PROFILES, tuneProfile } from './engineProfiles.js';
 export const STATIONS = ['Выкл', 'Караван FM', 'Ночная дюна', 'Пульс 4x4'];
 
 export class AudioEngine {
@@ -30,7 +30,7 @@ export class AudioEngine {
     // мотор: физическая модель
     try {
       await ctx.audioWorklet.addModule(engineWorkletUrl);
-      this.engine = new AudioWorkletNode(ctx, 'engine-processor', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: ENGINE_PROFILES[this.profile] });
+      this.engine = new AudioWorkletNode(ctx, 'engine-processor', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: this.profileData() });
       this.engineTone = ctx.createBiquadFilter(); this.engineTone.type = 'lowpass'; this.engineTone.frequency.value = 9000;
       this.engine.connect(this.engineTone).connect(this.engineBus);
     } catch (e) { console.warn('Звук мотора недоступен', e); }
@@ -76,10 +76,12 @@ export class AudioEngine {
     this.starting = false;
   }
 
-  setEngine(model) {
+  setEngine(model, mods = {}) {
     this.profile = model;
-    if (this.engine) this.engine.port.postMessage(ENGINE_PROFILES[model] || ENGINE_PROFILES.raid);
+    this.mods = mods;
+    if (this.engine) this.engine.port.postMessage(this.profileData());
   }
+  profileData() { return tuneProfile(ENGINE_PROFILES[this.profile] || ENGINE_PROFILES.raid, this.mods || {}); }
 
   setMix(mix) {
     Object.assign(this.mix, mix);
@@ -114,12 +116,12 @@ export class AudioEngine {
       const P = this.engine.parameters;
       P.get('rpm').setTargetAtTime(st.rpm, t, 0.02);
       P.get('throttle').setTargetAtTime(thr, t, 0.03);
-      P.get('boost').setTargetAtTime(st.turbo || this.profile === 'gt' || this.profile === 'truck' ? thr * Math.min(1, st.rpm / st.redline * 1.3) : 0, t, 0.25);
+      P.get('boost').setTargetAtTime(st.turbo ? thr * Math.min(1, st.rpm / st.redline * 1.3) : 0, t, 0.25);
       P.get('gain').setTargetAtTime(0.55 * inside, t, 0.05);
       this.engineTone.frequency.setTargetAtTime(st.inside ? 2600 : 9000, t, 0.1);
     }
     // свист сброса турбины, когда резко отпустили газ
-    if ((st.turbo || this.profile === 'gt') && this.lastThr > 0.7 && st.throttle < 0.15 && st.rpm > st.redline * 0.45) {
+    if (st.turbo && this.lastThr > 0.7 && st.throttle < 0.15 && st.rpm > st.redline * 0.45) {
       this.blowGain.gain.cancelScheduledValues(t);
       this.blowGain.gain.setValueAtTime(0.09, t);
       this.blowGain.gain.exponentialRampToValueAtTime(0.0005, t + 0.45);

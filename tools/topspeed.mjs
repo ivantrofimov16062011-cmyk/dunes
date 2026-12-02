@@ -6,7 +6,7 @@ const { PhysicsWorld } = await import('../src/world/physicsWorld.js');
 const { Vehicle } = await import('../src/car/vehicle.js');
 const { CARS, buildParams } = await import('../src/car/cars.js');
 const id = process.argv[2] || 'hyper', sec = +(process.argv[3] || 60);
-const p = buildParams(CARS.find((c) => c.id === id), {});
+const p = buildParams(CARS.find((c) => c.id === id), process.argv[4] ? JSON.parse(process.argv[4]) : {});
 const pw = new PhysicsWorld();
 pw.update = () => {};
 pw.world.createCollider(RAPIER.ColliderDesc.cuboid(20000, 1, 20000).setTranslation(0, -1, 0));

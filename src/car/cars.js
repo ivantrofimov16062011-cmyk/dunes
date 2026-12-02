@@ -7,23 +7,53 @@ export const DRIVE = {
   'AWD': { name: 'AWD', label: 'AWD — постоянный полный', front: 0.4, low: false },
 };
 
-// Шины: множители сцепления (песок/гравий/камень) и сопротивления качению на песке
+// Шины: множители сцепления по поверхностям и сопротивления качению на песке
 export const TIRES = [
   { id: 'AT', name: 'Всесезонные', sand: 1.0, gravel: 1.0, rock: 1.0, crr: 1.0, mud: 1.0, snow: 1.0, road: 1.0 },
   { id: 'SAND', name: 'Песчаные', sand: 1.22, gravel: 0.86, rock: 0.82, crr: 0.72, mud: 0.85, snow: 0.9, road: 0.85 },
   { id: 'MT', name: 'Грязевые', sand: 1.08, gravel: 1.1, rock: 1.12, crr: 1.12, mud: 1.35, snow: 1.15, road: 0.92 },
   { id: 'ROAD', name: 'Дорожные', sand: 0.8, gravel: 1.18, rock: 1.22, crr: 1.35, mud: 0.7, snow: 0.72, road: 1.25 },
+  { id: 'SEMI', name: 'Полуслики', sand: 0.72, gravel: 1.1, rock: 1.25, crr: 1.45, mud: 0.6, snow: 0.6, road: 1.36 },
+  { id: 'SLICK', name: 'Слики', sand: 0.6, gravel: 0.95, rock: 1.2, crr: 1.55, mud: 0.45, snow: 0.4, road: 1.48 },
+  { id: 'WINTER', name: 'Зимние шипы', sand: 0.9, gravel: 1.05, rock: 1.0, crr: 1.1, mud: 1.15, snow: 1.55, road: 0.95, ice: 3.2 },
 ];
 
+// Детали (покупаются в гараже). group — вкладка гаража.
 export const TUNING = [
-  { key: 'engine', name: 'Двигатель', options: ['Сток', 'Stage 1', 'Stage 2', 'Stage 3'] },
-  { key: 'turbo', name: 'Турбина', options: ['Нет', 'Турбо'] },
-  { key: 'gearing', name: 'Коробка', options: ['Короткая', 'Стандарт', 'Длинная'] },
-  { key: 'susp', name: 'Подвеска', options: ['Спорт', 'Стандарт', 'Ралли'] },
-  { key: 'tires', name: 'Шины', options: TIRES.map((t) => t.name) },
-  { key: 'weight', name: 'Облегчение', options: ['Нет', '−8%', '−16%'] },
-  { key: 'brakes', name: 'Тормоза', options: ['Стандарт', 'Спорт'] },
-  { key: 'nitro', name: 'Нитро', options: ['Малый', 'Стандарт', 'Большой'] },
+  { key: 'engine', group: 'engine', name: 'Прошивка', options: ['Сток', 'Stage 1', 'Stage 2', 'Stage 3'], hint: 'Мощность +12 / +25 / +40%' },
+  { key: 'intake', group: 'engine', name: 'Впуск', options: ['Сток', 'Спорт', 'Холодный'], hint: 'Мощность +4 / +7%' },
+  { key: 'exhaust', group: 'engine', name: 'Выхлоп', options: ['Сток', 'Спорт', 'Прямоток', 'Гоночный'], hint: 'Мощность до +9%, громче, с хлопками' },
+  { key: 'turbo', group: 'engine', name: 'Наддув', options: ['Нет', 'Малая турбина', 'Большая турбина', 'Битурбо', 'Компрессор'], hint: 'Малая — подхват с низов, большая — мощь с ямой, компрессор — без задержки и с воем' },
+  { key: 'revs', group: 'engine', name: 'Отсечка', options: ['Сток', '+500', '+1000'], hint: 'Крутится выше — дольше на передаче' },
+  { key: 'cooling', group: 'engine', name: 'Охлаждение', options: ['Сток', 'Интеркулер', 'Интеркулер + масло'], hint: 'В жару (пустыня, джунгли) мотор не теряет мощность' },
+  { key: 'nitro', group: 'engine', name: 'Нитро', options: ['Малый', 'Стандарт', 'Большой'], hint: 'Объём баллона' },
+  { key: 'gearbox', group: 'trans', name: 'Коробка', options: ['Сток', '5 ст. длинная', '6 ст. спорт', '7 ст. гоночная'], hint: 'Число передач и скорость переключения' },
+  { key: 'clutch', group: 'trans', name: 'Сцепление', options: ['Сток', 'Лёгкий маховик', 'Гоночное'], hint: 'Мотор быстрее набирает обороты, быстрее переключения' },
+  { key: 'diff', group: 'trans', name: 'Дифференциал', options: ['Открытый', 'Самоблок', 'Блокированный'], hint: 'Самоблок — тянет, даже если колесо в воздухе; блок — для бездорожья и дрифта' },
+  { key: 'susp', group: 'chassis', name: 'Подвеска', options: ['Спорт', 'Стандарт', 'Ралли'], hint: 'Спорт — ниже и жёстче, ралли — выше и мягче' },
+  { key: 'tires', group: 'chassis', name: 'Шины', options: TIRES.map((t) => t.name), hint: 'Слики — лучшие на асфальте, шипы — на снегу и льду' },
+  { key: 'tireWidth', group: 'chassis', name: 'Ширина шин', options: ['Узкие', 'Стандарт', 'Широкие'], hint: 'Широкие держат асфальт, узкие режут грязь и снег' },
+  { key: 'rims', group: 'chassis', name: 'Размер колёс', options: ['Сток', '+1 дюйм', '+2 дюйма'], hint: 'Больше клиренс и максималка, медленнее разгон' },
+  { key: 'brakes', group: 'chassis', name: 'Тормоза', options: ['Стандарт', 'Спорт', 'Гоночные', 'Карбон-керамика'], hint: 'Сила торможения +30 / +55 / +80%' },
+  { key: 'weight', group: 'chassis', name: 'Облегчение', options: ['Нет', '−5%', '−10%', '−15%', '−20%'], hint: 'Легче — быстрее разгон и тормоза' },
+  { key: 'cage', group: 'chassis', name: 'Каркас', options: ['Нет', 'Каркас безопасности'], hint: 'Жёстче кузов: точнее руль, +30 кг' },
+  { key: 'splitter', group: 'aero', name: 'Сплиттер', options: ['Нет', 'Сплиттер', 'Гоночный'], hint: 'Прижим передней оси' },
+  { key: 'wing', group: 'aero', name: 'Антикрыло', options: ['Нет', 'Спойлер', 'Антикрыло', 'Гоночное'], hint: 'Прижим задней оси, но больше сопротивление воздуха' },
+];
+
+// Настройки (бесплатные, ползунки)
+export const SLIDERS = [
+  { key: 'finalMul', group: 'trans', name: 'Главная пара', min: 0.8, max: 1.25, step: 0.01, def: 1, left: 'максималка', right: 'разгон', fmt: (v) => '×' + v.toFixed(2) },
+  { key: 'awdFront', group: 'trans', name: 'Тяга на перед', min: 0.1, max: 0.7, step: 0.05, def: null, awd: true, left: 'занос', right: 'устойчивость', fmt: (v) => Math.round(v * 100) + '%' },
+  { key: 'height', group: 'chassis', name: 'Клиренс', min: -0.08, max: 0.12, step: 0.01, def: 0, left: 'ниже', right: 'выше', fmt: (v) => (v >= 0 ? '+' : '') + Math.round(v * 100) + ' см' },
+  { key: 'stiff', group: 'chassis', name: 'Пружины', min: 0.6, max: 1.6, step: 0.05, def: 1, left: 'мягче', right: 'жёстче', fmt: (v) => '×' + v.toFixed(2) },
+  { key: 'damp', group: 'chassis', name: 'Амортизаторы', min: 0.6, max: 1.6, step: 0.05, def: 1, left: 'мягче', right: 'жёстче', fmt: (v) => '×' + v.toFixed(2) },
+  { key: 'arbF', group: 'chassis', name: 'Стабилизатор перед', min: 0, max: 2, step: 0.1, def: 1, left: 'крен', right: 'недоворот', fmt: (v) => '×' + v.toFixed(1) },
+  { key: 'arbR', group: 'chassis', name: 'Стабилизатор зад', min: 0, max: 2, step: 0.1, def: 1, left: 'крен', right: 'занос', fmt: (v) => '×' + v.toFixed(1) },
+  { key: 'camber', group: 'chassis', name: 'Развал', min: -3.5, max: 0, step: 0.1, def: -0.8, left: 'поворот', right: 'прямая', fmt: (v) => v.toFixed(1) + '°' },
+  { key: 'toe', group: 'chassis', name: 'Схождение', min: -0.4, max: 0.4, step: 0.05, def: 0, left: 'острый руль', right: 'стабильность', fmt: (v) => (v >= 0 ? '+' : '') + v.toFixed(2) + '°' },
+  { key: 'bias', group: 'chassis', name: 'Баланс тормозов', min: 0.4, max: 0.75, step: 0.01, def: 0.58, left: 'зад', right: 'перед', fmt: (v) => Math.round(v * 100) + '% перед' },
+  { key: 'wingAngle', group: 'aero', name: 'Угол антикрыла', min: 0, max: 1, step: 0.05, def: 0.5, left: 'скорость', right: 'прижим', fmt: (v) => Math.round(v * 30) + '°' },
 ];
 
 export const RIMS = [
@@ -68,6 +98,7 @@ export const CARS = [
   },
   {
     id: 'truck', name: 'Мамонт 4x4', brand: 'MAMMOTH', number: '404', kind: 'Экспедиционный грузовик',
+    stockTurbo: true,
     desc: 'Тяжёлый дизельный грузовик-дом на огромных колёсах. Медленный, но пройдёт всё.',
     model: 'truck', paint: 4,
     mass: 3600, inertia: [13500, 13000, 3500], com: [0, -0.2, 0.1],
@@ -83,6 +114,7 @@ export const CARS = [
   },
   {
     id: 'gt', name: 'Мираж GT', brand: 'MIRAGE', number: '7', kind: 'Ралли-купе',
+    stockTurbo: true,
     desc: 'Быстрое полноприводное купе. Летит по твёрдому, но низкое — в рыхлом песке ему тяжело.',
     model: 'gt', paint: 2,
     mass: 1350, inertia: [2300, 2500, 600], com: [0, -0.2, 0],
@@ -113,6 +145,7 @@ export const CARS = [
   },
   {
     id: 'hatch', name: 'Искра R5', brand: 'ISKRA', number: '5', kind: 'Ралли-хэтчбек',
+    stockTurbo: true,
     desc: 'Маленький полноприводный хэтчбек с турбомотором. Вёрткий, лёгкий, обожает гравий.',
     model: 'hatch', paint: 1,
     mass: 1180, inertia: [1700, 1900, 450], com: [0, -0.2, 0.1],
@@ -188,6 +221,7 @@ export const CARS = [
   },
   {
     id: 'hyper', name: 'Комета X', brand: 'KOMETA', number: '1', kind: 'Гиперкар',
+    stockTurbo: true,
     desc: 'Самая быстрая машина игры: W16 с четырьмя турбинами, около 1000 л.с., полный привод и огромное антикрыло. Больше 400 км/ч.',
     model: 'hyper', paint: 0,
     mass: 1650, inertia: [2400, 2700, 620], com: [0, -0.28, -0.1],
@@ -203,34 +237,87 @@ export const CARS = [
   },
 ];
 
-export const DEFAULT_TUNE = { engine: 0, turbo: 0, gearing: 1, susp: 1, tires: null, weight: 0, brakes: 0, nitro: 1 };
+export const DEFAULT_TUNE = {
+  engine: 0, intake: 0, exhaust: 0, turbo: 0, revs: 0, cooling: 0, nitro: 1,
+  gearbox: 0, clutch: 0, diff: 0,
+  susp: 1, tires: null, tireWidth: 1, rims: 0, brakes: 0, weight: 0, cage: 0,
+  splitter: 0, wing: 0,
+};
+for (const s of SLIDERS) DEFAULT_TUNE[s.key] = s.def;
 
 export function tuneFor(car, saved) {
   const t = { ...DEFAULT_TUNE, ...(saved || {}) };
   if (t.tires === null || t.tires === undefined) t.tires = car.tires;
+  for (const T of TUNING) t[T.key] = Math.max(0, Math.min(T.options.length - 1, t[T.key] | 0));
+  for (const S of SLIDERS) if (t[S.key] !== null && t[S.key] !== undefined) t[S.key] = Math.max(S.min, Math.min(S.max, +t[S.key]));
   return t;
+}
+
+// ряд передач: от первой до последней геометрически
+function gearSet(first, last, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(+(first * Math.pow(last / first, i / (n - 1))).toFixed(3));
+  return out;
 }
 
 // Итоговые параметры машины с учётом тюнинга
 export function buildParams(car, tune) {
   const t = tuneFor(car, tune);
-  const engMul = [1, 1.12, 1.25, 1.4][t.engine];
-  const massMul = [1, 0.92, 0.84][t.weight];
+  const engMul = [1, 1.12, 1.25, 1.4][t.engine] * [1, 1.04, 1.07][t.intake] * [1, 1.03, 1.06, 1.09][t.exhaust];
+  const massMul = [1, 0.95, 0.9, 0.85, 0.8][t.weight];
   const p = structuredClone(car);
-  p.mass = car.mass * massMul;
-  p.inertia = car.inertia.map((v) => v * massMul);
+  const extra = (t.cage ? 30 : 0) + [0, 4, 8, 11][t.wing] + [0, 3, 5][t.splitter] - [0, 4, 8, 12][t.exhaust]
+    - [0, 0, 4, 12][t.brakes] + [-4 * car.wheels.length / 4, 0, 8 * car.wheels.length / 4][t.tireWidth] + [0, 6, 12][t.rims];
+  p.mass = car.mass * massMul + extra;
+  p.inertia = car.inertia.map((v) => v * (p.mass / car.mass));
   p.engine.peak = car.engine.peak * engMul;
-  p.engine.redline = car.engine.redline + (t.engine === 3 ? 300 : 0);
-  p.turbo = t.turbo === 1;
-  p.final = car.final * [1.15, 1, 0.87][t.gearing];
+  p.engine.redline = car.engine.redline + [0, 500, 1000][t.revs] + (t.engine === 3 ? 300 : 0);
+  p.induction = t.turbo;
+  p.turbo = (t.turbo >= 1 && t.turbo <= 3) || !!car.stockTurbo;
+  p.heatLoss = [0.08, 0.04, 0][t.cooling];
+  // коробка
+  const g0 = car.gears[0], gl = car.gears.at(-1);
+  p.gears = [car.gears, gearSet(g0 * 0.95, gl * 0.9, 5), gearSet(g0 * 1.04, gl, 6), gearSet(g0 * 1.08, gl * 0.96, 7)][t.gearbox];
+  p.shiftTime = [0.45, 0.4, 0.3, 0.18][t.gearbox] * [1, 0.9, 0.7][t.clutch];
+  p.rpmRate = [12, 17, 22][t.clutch];
+  p.final = car.final * t.finalMul;
+  p.diff = t.diff;
+  p.awdFront = t.awdFront;
+  // подвеска
   const s = [{ rest: -0.08, stiff: 1.3, travel: -0.05, ar: 1.35 }, { rest: 0, stiff: 1, travel: 0, ar: 1 }, { rest: 0.09, stiff: 0.8, travel: 0.1, ar: 0.8 }][t.susp];
-  p.susp.rest = Math.max(0.2, car.susp.rest + s.rest);
-  p.susp.stiff = car.susp.stiff * s.stiff;
-  p.susp.travel = car.susp.travel + s.travel;
-  p.antiRoll = car.antiRoll * s.ar * massMul;
-  p.tire = TIRES[t.tires];
-  p.brake = car.brake * massMul * [1, 1.3][t.brakes];
+  p.susp.rest = Math.max(0.16, car.susp.rest + s.rest + t.height);
+  p.susp.stiff = car.susp.stiff * s.stiff * t.stiff;
+  p.susp.travel = Math.max(0.1, car.susp.travel + s.travel);
+  p.susp.comp = car.susp.comp * t.damp;
+  p.susp.relax = car.susp.relax * t.damp;
+  const ar = car.antiRoll * s.ar * massMul * (t.cage ? 1.12 : 1);
+  p.antiRoll = ar;
+  p.arFront = ar * t.arbF;
+  p.arRear = ar * t.arbR;
+  p.camber = t.camber;
+  p.toe = t.toe;
+  // шины и колёса
+  const tire = { ...TIRES[t.tires] };
+  const wHard = [0.95, 1, 1.07][t.tireWidth], wSoft = [1.07, 1, 0.94][t.tireWidth];
+  for (const k of ['road', 'rock', 'gravel']) tire[k] *= wHard;
+  for (const k of ['mud', 'snow']) tire[k] *= wSoft;
+  tire.crr *= [0.92, 1, 1.1][t.tireWidth];
+  p.tire = tire;
+  p.wheelScale = [1, 1.035, 1.07][t.rims];
+  p.wheelR = car.wheelR * p.wheelScale;
+  p.steerResp = (t.cage ? 1.06 : 1) * [1, 1.03, 1.06][t.rims];
+  // тормоза
+  p.brake = car.brake * massMul * [1, 1.3, 1.55, 1.8][t.brakes];
+  p.brakeBias = t.bias;
   p.nitroCap = [0.65, 1, 1.5][t.nitro];
+  // аэродинамика: прижим перед/зад (Н на (м/с)²) и сопротивление
+  const base = car.downforce || 0;
+  const wingK = 0.4 + 1.2 * t.wingAngle;
+  p.dfFront = base * 0.45 + [0, 0.1, 0.22][t.splitter];
+  p.dfRear = base * 0.55 + [0, 0.12, 0.32, 0.55][t.wing] * (t.wing ? wingK : 1);
+  p.downforce = p.dfFront + p.dfRear;
+  p.drag = car.drag + [0, 0.006, 0.014][t.splitter] + [0, 0.008, 0.025, 0.045][t.wing] * (t.wing ? 0.5 + t.wingAngle : 1);
+  p.exhaust = t.exhaust;
   p.tune = t;
   return p;
 }
@@ -239,7 +326,12 @@ function torqueAt(p, rpm) {
   const e = p.engine;
   const x = (rpm - e.peakRpm) / e.width;
   let tq = e.peak * Math.max(0.42, 1 - x * x * 0.75);
-  if (p.turbo) tq *= 1 + 0.22 * Math.min(1, Math.max(0, (rpm - e.idle * 2) / (e.redline * 0.6)));
+  const ss = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const ind = p.induction ?? (p.turbo ? 1 : 0);
+  if (ind === 1) tq *= 1 + 0.2 * ss(e.idle * 1.4, e.redline * 0.38, rpm);
+  else if (ind === 2) tq *= 1 + 0.42 * ss(e.redline * 0.4, e.redline * 0.66, rpm);
+  else if (ind === 3) tq *= 1 + 0.33 * ss(e.idle * 1.4, e.redline * 0.48, rpm);
+  else if (ind === 4) tq *= 1 + 0.24 * (0.4 + 0.6 * rpm / e.redline);
   return tq;
 }
 export { torqueAt };
@@ -255,13 +347,37 @@ export function computeStats(p) {
   ) * 3.6;
   const clr = 10 * clamp01(0.32 * (p.tire.sand - 0.7) / 0.55 + 0.34 * clamp01((p.susp.rest + p.wheelR - 0.6) / 0.55)
     + 0.14 * (p.drive.includes('4L') ? 1 : p.drive.includes('AWD') || p.drive.includes('4H') ? 0.5 : 0.15) + 0.2 * clamp01(kw / (p.mass / 1000) / 220));
-  const hand = 10 * clamp01(0.35 * (1 - (p.mass - 800) / 3200) + 0.3 * clamp01((p.susp.stiff - 10) / 30) + 0.35 * clamp01((p.tire.gravel - 0.75) / 0.5));
+  const grip = (p.tire.gravel + p.tire.road) / 2 * (1 + 0.05 * Math.min(2.5, Math.abs(p.camber || 0)));
+  const aero = Math.min(1, (p.downforce || 0) * 3086 / (p.mass * 9.81)); // прижим на 200 км/ч относительно веса
+  const hand = 10 * clamp01(0.3 * (1 - (p.mass - 800) / 3200) + 0.25 * clamp01((p.susp.stiff - 10) / 30) + 0.3 * clamp01((grip - 0.75) / 0.6) + 0.15 * aero);
   return {
-    kw, hp: kw * 1.36, top,
+    kw, hp: kw * 1.36, top, t100: est0to100(p), dfKg: (p.downforce || 0) * 3086 / 9.81,
     speed: Math.min(10, top / 42),
     accel: Math.min(10, kw / (p.mass / 1000) / 45),
     offroad: clr, handling: hand,
   };
+}
+// грубая оценка разгона 0–100 км/ч на асфальте (для гаража)
+function est0to100(p) {
+  const share = p.drive.includes('AWD') || p.drive.includes('4H') ? 1 : 0.55;
+  const mu = 1.2 * (p.tire.road || 1) * 0.85;
+  let v = 0.1, t = 0, gear = 0, shifts = 0;
+  const r = p.wheelR, E = p.engine;
+  while (v < 27.78 && t < 30) {
+    let best = 0, bg = gear;
+    for (let g = gear; g < p.gears.length; g++) {
+      const rpm = Math.max(E.idle, v / r * 60 / (2 * Math.PI) * p.gears[g] * p.final);
+      if (rpm > E.redline) continue;
+      const f = torqueAt(p, rpm) * p.gears[g] * p.final * 0.85 / r;
+      if (f > best) { best = f; bg = g; }
+      break;
+    }
+    if (best === 0 && gear < p.gears.length - 1) { gear++; shifts++; t += (p.shiftTime || 0.45) * 0.6; continue; }
+    gear = bg;
+    const F = Math.min(best, mu * share * p.mass * 9.81) - p.drag * v * v;
+    v += F / p.mass * 0.01; t += 0.01;
+  }
+  return t;
 }
 function solveTop(P, drag, mass) {
   let lo = 0, hi = 150;

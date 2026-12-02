@@ -11,8 +11,8 @@ import { heightAt, terrainSample, oasisWater, LANDMARKS, setWorld, surfaceOf, sp
 import { WORLDS, worldMeta, SURFACE_NAMES } from './worlds/meta.js';
 import { waterMaterial } from './world/landmarks.js';
 import { Vehicle, SUSP_LEVELS } from './car/vehicle.js';
-import { CarModel, PAINTS, loadCarModels } from './car/carModel.js';
-import { CARS, RIMS, TUNING, DEFAULT_TUNE, buildParams, computeStats, tuneFor } from './car/cars.js';
+import { CarModel, PAINTS, FINISHES, loadCarModels } from './car/carModel.js';
+import { CARS, RIMS, TUNING, SLIDERS, DRIVE, DEFAULT_TUNE, buildParams, computeStats, tuneFor } from './car/cars.js';
 import { Career } from './adventure/career.js';
 import { Adventure } from './adventure/adventure.js';
 import { BigMap } from './adventure/bigmap.js';
@@ -52,7 +52,7 @@ const settings = { res: store.get('res', 'auto'), fps: store.get('fps', 60), sho
 let carId = store.get('car', 'raid');
 if (!CARS.find((c) => c.id === carId)) carId = 'raid';
 const specOf = (id) => CARS.find((c) => c.id === id);
-const lookOf = (id) => store.get('look.' + id, { paint: specOf(id).paint, rim: 0 });
+const lookOf = (id) => store.get('look.' + id, null) || { paint: specOf(id).paint, rim: 0 };
 const tuneOf = (id) => tuneFor(specOf(id), store.get('tune.' + id, null));
 const career = new Career();
 if (!career.ownsCar(carId)) carId = 'raid';
@@ -136,6 +136,7 @@ async function boot() {
   audio.volume = store.get('volume', 0.8);
   audio.mix = { engine: store.get('mixEngine', 1), sfx: store.get('mixSfx', 1), music: store.get('mixMusic', 1) };
   audio.profile = specOf(carId).model;
+  audio.mods = { exhaust: params.exhaust, induction: params.induction };
   const hud = new Hud(WM.map);
 
   // начальная загрузка мира
@@ -244,7 +245,7 @@ async function boot() {
     car.setShadowedHeadlights(Q.headShadow);
     scene.add(car.root);
     rig.setCar(params);
-    audio.setEngine(specOf(id).model);
+    audio.setEngine(specOf(id).model, { exhaust: params.exhaust, induction: params.induction });
     for (let i = 0; i < 8; i++) tracks.add(i, null, null, 0, false);
     snap(); prevPos.copy(curPos); prevQ.copy(curQ);
     lastSusp = new Array(8).fill(0);
@@ -254,50 +255,146 @@ async function boot() {
 
   // ---------- гараж ----------
   const STAT_NAMES = [['speed', 'Скорость'], ['accel', 'Разгон'], ['offroad', 'Проходимость'], ['handling', 'Управление']];
+  const TABS = [['engine', 'Мотор'], ['trans', 'Трансмиссия'], ['chassis', 'Шасси'], ['aero', 'Аэро'], ['look', 'Вид'], ['setups', 'Сетапы']];
+  let garageTab = store.get('garageTab', 'engine');
+  const setTune = (patch) => { store.set('tune.' + carId, { ...tuneOf(carId), ...patch }); spawnCar(carId); fillGarage(); };
+  const setLook = (patch) => { const l = { ...lookOf(carId), ...patch }; store.set('look.' + carId, l); car.applyLook(l); fillGarage(); };
+  const money = (n) => n.toLocaleString('ru-RU');
   function fillGarage() {
     const spec = specOf(carId), tune = tuneOf(carId), look = lookOf(carId);
     $('carName').textContent = spec.name;
     $('carKind').textContent = `${spec.kind} · ${CARS.indexOf(spec) + 1}/${CARS.length}`;
     $('carDesc').textContent = spec.desc;
-    const st = computeStats(buildParams(spec, tune)), base = computeStats(buildParams(spec, {}));
+    const p = buildParams(spec, tune), p0 = buildParams(spec, {});
+    const st = computeStats(p), base = computeStats(p0);
     $('stats').innerHTML = STAT_NAMES.map(([k, n]) => {
       const v = Math.max(0, Math.min(10, st[k])), b = Math.max(0, Math.min(10, base[k]));
       const lo = Math.min(v, b), hi = Math.max(v, b);
       return `<span>${n}</span><div class="statBar"><i class="${v >= b ? 'gain' : 'loss'}" style="width:${hi * 10}%"></i><i class="base" style="width:${lo * 10}%"></i></div>`;
     }).join('');
-    const p = buildParams(spec, tune);
-    $('specLine').innerHTML = `<span>${Math.round(st.hp)} л.с.</span><span>${Math.round(p.engine.peak)} Н·м</span><span>${Math.round(p.mass)} кг</span><span>до ~${Math.round(st.top / 5) * 5} км/ч</span><span>${spec.drive.join('/')}</span>`;
+    // цифры с разницей от стока: зелёное — лучше, красное — хуже
+    const d = (val, ref, txt, better = 1, eps = 0.5) => {
+      const diff = val - ref;
+      const cls = Math.abs(diff) < eps ? '' : (diff * better > 0 ? 'delta-up' : 'delta-down');
+      return `<span class="${cls}">${txt}</span>`;
+    };
+    $('specLine').innerHTML = [
+      d(st.hp, base.hp, `${Math.round(st.hp)} л.с.`),
+      d(p.engine.peak, p0.engine.peak, `${Math.round(p.engine.peak)} Н·м`),
+      d(p.mass, p0.mass, `${Math.round(p.mass)} кг`, -1, 2),
+      d(st.top, base.top, `до ~${Math.round(st.top / 5) * 5} км/ч`, 1, 2),
+      d(st.t100, base.t100, `0–100 ≈ ${st.t100.toFixed(1)} с`, -1, 0.05),
+      d(st.dfKg, base.dfKg, `прижим ${Math.round(st.dfKg)} кг`, 1, 2),
+      `<span>${spec.drive.join('/')} · ${p.gears.length} пер.</span>`,
+    ].join('');
     const owned = career.ownsCar(carId);
-    $('garageMoney').textContent = `Баланс: ${career.s.infinite ? '∞' : Math.round(career.credits).toLocaleString('ru-RU')} ₵ · уровень ${career.level}`;
+    $('garageMoney').textContent = `Баланс: ${career.s.infinite ? '∞' : money(Math.round(career.credits))} ₵ · уровень ${career.level}`;
     const price = PRICES.cars[carId];
-    $('garageGo').textContent = owned ? 'Поехали' : career.s.infinite ? 'Взять бесплатно' : `Купить за ${price.toLocaleString('ru-RU')} ₵`;
+    $('garageGo').textContent = owned ? 'Поехали' : career.s.infinite ? 'Взять бесплатно' : `Купить за ${money(price)} ₵`;
+    // вкладки
+    const tabs = $('tuneTabs'); tabs.innerHTML = '';
+    for (const [id, name] of TABS) {
+      const b = document.createElement('button');
+      b.textContent = name; b.className = id === garageTab ? 'on' : '';
+      b.onclick = () => { garageTab = id; store.set('garageTab', id); fillGarage(); };
+      tabs.appendChild(b);
+    }
     const rows = $('tuneRows'); rows.innerHTML = '';
-    if (!owned) rows.innerHTML = '<p class="dim small">Купи машину, чтобы ставить на неё тюнинг.</p>';
-    for (const t of TUNING) {
-      if (!owned) break;
-      const row = document.createElement('div'); row.className = 'row';
-      const lab = document.createElement('label'); lab.textContent = t.name;
-      const sg = document.createElement('div'); sg.className = 'seg';
-      row.append(lab, sg); rows.appendChild(row);
+    if (!owned && garageTab !== 'look') { rows.innerHTML = '<p class="dim small">Купи машину, чтобы ставить на неё тюнинг.</p>'; return; }
+    if (garageTab === 'look') return fillLook(rows, spec, look);
+    if (garageTab === 'setups') return fillSetups(rows, spec);
+    for (const t of TUNING.filter((x) => x.group === garageTab)) {
+      const box = document.createElement('div'); box.className = 'part';
+      box.innerHTML = `<div class="head"><b>${t.name}</b><span class="hint">${t.hint || ''}</span></div>`;
+      const sg = document.createElement('div'); sg.className = 'seg'; box.appendChild(sg);
+      rows.appendChild(box);
       const stock = stockIdx(spec, t.key);
       seg(sg, t.options.map((o, i) => {
         const have = career.ownsPart(carId, t.key, i, stock);
-        const pr = PRICES.parts[t.key][i] || 0;
-        return [i, have || pr === 0 || career.s.infinite ? o : `${o}<small>${pr.toLocaleString('ru-RU')} ₵</small>`];
+        const pr = (PRICES.parts[t.key] || [])[i] || 0;
+        return [i, have || pr === 0 || career.s.infinite ? o : `${o}<small>${money(pr)} ₵</small>`];
       }), tune[t.key], (v) => {
-        const pr = PRICES.parts[t.key][v] || 0;
+        const pr = (PRICES.parts[t.key] || [])[v] || 0;
         if (!career.ownsPart(carId, t.key, v, stock) && pr > 0) {
-          if (!career.buyPart(carId, t.key, v, pr)) { hud.toast(`Не хватает ${(pr - career.credits).toLocaleString('ru-RU')} ₵`); return; }
-          hud.toast(`Куплено: ${t.name} — ${t.options[v]}`);
+          if (!career.buyPart(carId, t.key, v, pr)) { hud.toast(`Не хватает ${money(Math.round(pr - career.credits))} ₵`); return; }
+          hud.toast(`Установлено: ${t.name} — ${t.options[v]}`);
         }
-        const nt = { ...tune, [t.key]: v };
-        store.set('tune.' + carId, nt);
-        spawnCar(carId);
-        fillGarage();
+        setTune({ [t.key]: v });
       });
     }
-    swatches($('gPaint'), PAINTS, look.paint, (i) => { store.set('look.' + carId, { ...lookOf(carId), paint: i }); car.setPaint(i); fillGarage(); });
-    swatches($('gRim'), RIMS, look.rim, (i) => { store.set('look.' + carId, { ...lookOf(carId), rim: i }); car.setRim(i); fillGarage(); });
+    for (const sl of SLIDERS.filter((x) => x.group === garageTab)) {
+      if (sl.awd && !spec.drive.some((m) => m === 'AWD' || m === '4H')) continue;
+      if (sl.key === 'wingAngle' && !tune.wing) continue;
+      const def = sl.def ?? (sl.awd ? DRIVE[spec.drive.find((m) => m === 'AWD' || m === '4H')].front : 0);
+      const val = tune[sl.key] ?? def;
+      const box = document.createElement('div'); box.className = 'slider';
+      box.innerHTML = `<b>${sl.name}</b><span class="val">${sl.fmt(val)}</span><input type="range" min="${sl.min}" max="${sl.max}" step="${sl.step}" value="${val}"><div class="ends"><span>← ${sl.left}</span><span>${sl.right} →</span></div>`;
+      const inp = box.querySelector('input'), out = box.querySelector('.val');
+      inp.oninput = () => { out.textContent = sl.fmt(+inp.value); };
+      inp.onchange = () => setTune({ [sl.key]: +inp.value });
+      inp.ondblclick = () => setTune({ [sl.key]: sl.def });
+      rows.appendChild(box);
+    }
+    if (garageTab === 'aero') {
+      const n = document.createElement('p'); n.className = 'dim small';
+      n.textContent = 'Прижим жмёт машину к дороге на скорости: больше сцепление в поворотах, но меньше максималка. Двойной щелчок по ползунку — вернуть как было.';
+      rows.appendChild(n);
+    }
+  }
+
+  const NEON = [{ name: 'Нет', color: 0x222222 }, { name: 'Синий', color: 0x2a7bff }, { name: 'Красный', color: 0xff2a3a }, { name: 'Зелёный', color: 0x2aff7a }, { name: 'Фиолетовый', color: 0xb040ff }, { name: 'Оранжевый', color: 0xff8a1a }, { name: 'Белый', color: 0xf0f4ff }];
+  const HEADS = ['Тёплый', 'Белый', 'Ксенон', 'Жёлтый'];
+  function fillLook(rows, spec, look) {
+    const add = (label, el, hint = '') => {
+      const box = document.createElement('div'); box.className = 'part';
+      box.innerHTML = `<div class="head"><b>${label}</b><span class="hint">${hint}</span></div>`;
+      box.appendChild(el); rows.appendChild(box); return box;
+    };
+    const sw = (list, cur, pick) => { const el = document.createElement('div'); el.className = 'swatches'; swatches(el, list, cur, pick); return el; };
+    const sg = (opts, cur, pick) => { const el = document.createElement('div'); el.className = 'seg'; seg(el, opts.map((o, i) => [i, o]), cur, pick); return el; };
+    add('Цвет кузова', sw(PAINTS, look.paintHex != null ? -1 : look.paint ?? spec.paint, (i) => setLook({ paint: i, paintHex: null })));
+    const pick = document.createElement('div'); pick.className = 'pick';
+    const ci = document.createElement('input'); ci.type = 'color';
+    ci.value = '#' + (look.paintHex ?? PAINTS[(look.paint ?? spec.paint) % PAINTS.length].color).toString(16).padStart(6, '0');
+    ci.onchange = () => setLook({ paintHex: parseInt(ci.value.slice(1), 16) });
+    pick.append(ci, Object.assign(document.createElement('span'), { className: 'hint', textContent: 'любой свой цвет' }));
+    add('Свой цвет', pick);
+    add('Покрытие', sg(FINISHES.map((f) => f.name), look.finish ?? 0, (v) => setLook({ finish: v })));
+    add('Полосы', sg(['Нет', 'Две', 'Одна широкая', 'По борту'], look.stripes ?? 0, (v) => setLook({ stripes: v })));
+    if (look.stripes) add('Цвет полос', sw(PAINTS, look.stripeColor ?? 1, (i) => setLook({ stripeColor: i })));
+    add('Диски', sw(RIMS, look.rim ?? 0, (i) => setLook({ rim: i })));
+    const num = document.createElement('div'); num.className = 'pick';
+    const ni = document.createElement('input'); ni.type = 'text'; ni.maxLength = 3; ni.value = look.number ?? spec.number;
+    ni.onchange = () => setLook({ number: ni.value.replace(/[^0-9A-Za-zА-Яа-я]/g, '').slice(0, 3) || spec.number });
+    num.append(ni, Object.assign(document.createElement('span'), { className: 'hint', textContent: 'до 3 знаков, Enter — применить' }));
+    add('Номер на борту', num);
+    add('Тонировка', sg(['Нет', 'Лёгкая', 'Тёмная'], look.tint ?? 0, (v) => setLook({ tint: v })));
+    add('Фары', sg(HEADS, look.head ?? 0, (v) => setLook({ head: v })));
+    add('Неон снизу', sw(NEON, look.neon ?? 0, (i) => setLook({ neon: i })), 'видно в темноте');
+  }
+
+  function fillSetups(rows, spec) {
+    const slots = store.get('setups.' + carId, [null, null, null]);
+    const p = document.createElement('p'); p.className = 'dim small';
+    p.textContent = 'Сохрани настройку под задачу (например «Москва» и «Пустыня») и переключайся в одно касание. Сохраняется тюнинг и внешний вид.';
+    rows.appendChild(p);
+    const grid = document.createElement('div'); grid.className = 'setups'; rows.appendChild(grid);
+    slots.forEach((slot, i) => {
+      const name = Object.assign(document.createElement('span'), { className: 'slotName', textContent: slot ? `${i + 1}. ${slot.name}` : `${i + 1}. пусто` });
+      const save = Object.assign(document.createElement('button'), { textContent: 'Сохранить' });
+      const load = Object.assign(document.createElement('button'), { textContent: 'Загрузить', disabled: !slot });
+      save.onclick = () => {
+        const nm = (prompt('Название сетапа', slot?.name || ['Город', 'Пустыня', 'Грязь'][i]) || '').slice(0, 20);
+        if (!nm) return;
+        slots[i] = { name: nm, tune: tuneOf(carId), look: lookOf(carId) };
+        store.set('setups.' + carId, slots); hud.toast(`Сетап «${nm}» сохранён`); fillGarage();
+      };
+      load.onclick = () => {
+        store.set('tune.' + carId, slot.tune); store.set('look.' + carId, slot.look);
+        spawnCar(carId); fillGarage(); hud.toast(`Сетап «${slot.name}» загружен`);
+      };
+      grid.append(name, save, load);
+    });
   }
   function swatches(el, list, current, onPick) {
     el.innerHTML = '';
@@ -312,7 +409,14 @@ async function boot() {
   const cycleCar = (d) => { const i = CARS.findIndex((c) => c.id === carId); spawnCar(CARS[(i + d + CARS.length) % CARS.length].id); fillGarage(); };
   $('carPrev').onclick = () => cycleCar(-1);
   $('carNext').onclick = () => cycleCar(1);
-  $('tuneReset').onclick = () => { store.set('tune.' + carId, null); spawnCar(carId); fillGarage(); };
+  $('tuneReset').onclick = () => {
+    if (garageTab === 'look') { store.set('look.' + carId, null); spawnCar(carId); fillGarage(); return; }
+    if (garageTab === 'setups') return;
+    const t = { ...tuneOf(carId) };
+    for (const x of TUNING) if (x.group === garageTab) t[x.key] = stockIdx(specOf(carId), x.key);
+    for (const x of SLIDERS) if (x.group === garageTab) t[x.key] = x.def;
+    store.set('tune.' + carId, t); spawnCar(carId); fillGarage();
+  };
   const openGarage = () => {
     state.garage = true; rig.garage = true;
     $('menu').classList.add('hidden'); $('pause').classList.add('hidden'); $('hud').classList.add('hidden');

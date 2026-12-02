@@ -9,21 +9,49 @@ import { RIMS } from './cars.js';
 import { GLSL_NOISE } from '../world/glsl.js';
 
 export const PAINTS = PAINTS_LIST;
+// покрытия краски
+export const FINISHES = [
+  { name: 'Глянец', metal: 0.55, rough: 0.32, cc: 1, ccr: 0.06 },
+  { name: 'Металлик', metal: 0.9, rough: 0.22, cc: 1, ccr: 0.04 },
+  { name: 'Матовый', metal: 0.15, rough: 0.72, cc: 0, ccr: 0.5 },
+  { name: 'Хром', metal: 1, rough: 0.06, cc: 1, ccr: 0.02 },
+  { name: 'Хамелеон', metal: 0.6, rough: 0.2, cc: 1, ccr: 0.04, irid: 1 },
+];
+const HEAD_COLORS = [0xfff3dc, 0xffffff, 0xdde8ff, 0xffd36a];
+const NEON_COLORS = [0, 0x2a7bff, 0xff2a3a, 0x2aff7a, 0xb040ff, 0xff8a1a, 0xf0f4ff];
+
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
 
 const dirtUniform = { value: 0 };
 
 function makeMat(Ctor, params, dirtAmt = 1, key = '') {
   const m = new Ctor(params);
+  if (key === 'paint') m.userData.u = { uStripe: { value: 0 }, uStripeCol: { value: new THREE.Color(0xffffff) }, uStripeY: { value: new THREE.Vector2(0.1, 0.2) } };
   m.onBeforeCompile = (shader) => {
     patchFog(shader);
     shader.uniforms.uDirt = dirtUniform;
     shader.uniforms.uDirtAmt = { value: dirtAmt };
+    if (m.userData.u) Object.assign(shader.uniforms, m.userData.u);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLocal; varying vec3 vLocalN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position; vLocalN = normal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vLocal; uniform float uDirt; uniform float uDirtAmt; float gDirt;\n${GLSL_NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vLocal; varying vec3 vLocalN; uniform float uDirt; uniform float uDirtAmt; float gDirt;\n${key === 'paint' ? 'uniform float uStripe; uniform vec3 uStripeCol; uniform vec2 uStripeY;' : ''}\n${GLSL_NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        ${key === 'paint' ? `{
+          float sm = 0.0;
+          if (uStripe > 0.5 && uStripe < 1.5) sm = (1.0 - step(0.075, abs(abs(vLocal.x) - 0.2))) * step(-0.3, vLocalN.y);
+          else if (uStripe > 1.5 && uStripe < 2.5) sm = (1.0 - step(0.24, abs(vLocal.x))) * step(-0.3, vLocalN.y);
+          else if (uStripe > 2.5) sm = step(0.55, abs(vLocalN.x)) * step(uStripeY.x, vLocal.y) * step(vLocal.y, uStripeY.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uStripeCol, sm);
+        }` : ''}
         {
           float n = fbm4(vLocal.xz * 3.0 + vLocal.y * 2.0);
           float low = 1.0 - smoothstep(-0.25, 0.75, vLocal.y + n * 0.35);
@@ -703,6 +731,13 @@ export class CarModel {
       this.buildWheels();
     }
     this.buildLights(cfg);
+    // габариты кузова без колёс и руля
+    const skip = new Set([...this.wheels.map((w) => w.steer), this.steeringWheel].filter(Boolean));
+    this.bodyParts = this.root.children.filter((c) => !skip.has(c) && !c.isLight && (c.isMesh || c.isGroup));
+    this.bodyBox = new THREE.Box3();
+    for (const c of this.bodyParts) this.bodyBox.expandByObject(c);
+    this.addAero();
+    this.applyLook(look);
     this.wiperAngle = 0; this.wiperPhase = 0;
   }
 
@@ -732,6 +767,7 @@ export class CarModel {
       spin.add(this.applyMats(glb.wheel.clone()));
       holder.add(spin);
       if (glb.brake) holder.add(this.applyMats(glb.brake.clone()));
+      holder.scale.setScalar(s.wheelScale || 1);
       steer.add(holder);
       this.root.add(steer);
       this.wheels.push({ steer, spin, side: x > 0 ? 1 : -1 });
@@ -790,6 +826,76 @@ export class CarModel {
     this.headSpot.castShadow = on;
     this.headSpot.shadow.mapSize.set(512, 512);
     this.headSpot.shadow.bias = -0.0008;
+  }
+
+  // антикрыло / спойлер и сплиттер по тюнингу
+  addAero() {
+    const t = this.spec.tune || {}, bb = this.bodyBox, m = this.mats;
+    if (!t.wing && !t.splitter) return;
+    const W = bb.max.x - bb.min.x;
+    const rc = new THREE.Raycaster();
+    const deckAt = (z) => {
+      rc.set(new THREE.Vector3(0, bb.max.y + 1, z), new THREE.Vector3(0, -1, 0));
+      const hit = rc.intersectObjects(this.bodyParts, true)[0];
+      return hit ? hit.point.y : bb.max.y * 0.6;
+    };
+    const add = (geo, mat, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; this.root.add(o); return o; };
+    if (t.wing === 1) {
+      const z = bb.min.z + 0.16, y = deckAt(z);
+      add(new RoundedBoxGeometry(W * 0.82, 0.04, 0.2, 2, 0.015), m.paint, 0, y + 0.05, z, -0.25);
+    } else if (t.wing >= 2) {
+      const z = bb.min.z + 0.3, y = deckAt(z), race = t.wing === 3;
+      const h = race ? 0.34 : 0.24, span = Math.min(W * (race ? 0.98 : 0.86), 2.0), chord = race ? 0.4 : 0.3;
+      const mat = race ? m.plastic : m.paint;
+      const ang = -0.05 - 0.25 * (t.wingAngle ?? 0.5);
+      add(new RoundedBoxGeometry(span, 0.045, chord, 2, 0.015), mat, 0, y + h, z - 0.05, ang);
+      for (const sx of [-0.3, 0.3]) add(new THREE.BoxGeometry(0.03, h, 0.12), m.metalDark, sx * span, y + h / 2, z);
+      if (race) for (const sx of [-0.5, 0.5]) add(new THREE.BoxGeometry(0.02, 0.2, chord + 0.08), mat, sx * span, y + h - 0.02, z - 0.05);
+    }
+    if (t.splitter) {
+      const race = t.splitter === 2;
+      add(new THREE.BoxGeometry(W * (race ? 0.98 : 0.9), 0.025, race ? 0.34 : 0.22), m.plastic, 0, bb.min.y + 0.04, bb.max.z - 0.02);
+    }
+  }
+
+  // внешний вид: цвет, покрытие, полосы, номер, тонировка, фары, неон, диски
+  applyLook(look = {}) {
+    const m = this.mats, s = this.spec, bb = this.bodyBox;
+    const color = look.paintHex != null ? look.paintHex : PAINTS[(look.paint ?? s.paint) % PAINTS.length].color;
+    const f = FINISHES[look.finish ?? 0] || FINISHES[0];
+    Object.assign(m.paint, { metalness: f.metal, roughness: f.rough, clearcoat: f.cc, clearcoatRoughness: f.ccr, iridescence: f.irid || 0, iridescenceIOR: 1.6 });
+    m.paint.color.setHex(color);
+    if (f.name === 'Хром') m.paint.color.lerp(new THREE.Color(0xd8dde2), 0.55);
+    const u = m.paint.userData.u;
+    u.uStripe.value = look.stripes || 0;
+    u.uStripeCol.value.setHex(PAINTS[(look.stripeColor ?? 1) % PAINTS.length].color);
+    const h = bb.max.y - bb.min.y;
+    u.uStripeY.value.set(bb.min.y + h * 0.3, bb.min.y + h * 0.38);
+    m.rim.color.setHex(RIMS[(look.rim ?? 0) % RIMS.length].color);
+    const num = String(look.number ?? s.number);
+    if (num !== this.numberText) {
+      this.numberText = num;
+      const flip = m.number.map ? m.number.map.flipY : true;
+      if (m.number.map) m.number.map.dispose();
+      m.number.map = numberTexture(num); m.number.map.flipY = flip; m.number.needsUpdate = true;
+    }
+    m.glass.opacity = [0.38, 0.62, 0.86][look.tint ?? 0];
+    const hc = HEAD_COLORS[look.head ?? 0];
+    m.headEmit.emissive.setHex(hc); this.headSpot.color.setHex(hc); this.barSpot.color.setHex(hc);
+    const neon = look.neon || 0;
+    if (neon && !this.neon) {
+      const g = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      g.scale.set((bb.max.x - bb.min.x) * 1.9, 1, (bb.max.z - bb.min.z) * 1.35);
+      g.position.set(0, -0.02 - s.susp.rest - s.wheelR + 0.04, (bb.max.z + bb.min.z) / 2);
+      g.renderOrder = 2;
+      const l = new THREE.PointLight(0xffffff, 0, 6, 2); l.position.set(0, bb.min.y - 0.05, 0);
+      this.root.add(g, l);
+      this.neon = { g, l };
+    }
+    if (this.neon) {
+      this.neon.g.visible = !!neon; this.neon.l.visible = !!neon;
+      if (neon) { this.neon.g.material.color.setHex(NEON_COLORS[neon]); this.neon.l.color.setHex(NEON_COLORS[neon]); this.neon.l.intensity = 3; }
+    }
   }
 
   setPaint(i) { this.mats.paint.color.setHex(PAINTS[i % PAINTS.length].color); }
