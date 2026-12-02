@@ -26,7 +26,7 @@ export class Vehicle {
     const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(spawn.x, y, spawn.z)
       .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
-      .setLinearDamping(0.02).setAngularDamping(0.35).setCanSleep(false).setCcdEnabled(true);
+      .setLinearDamping(params.linDamp ?? 0.02).setAngularDamping(0.35).setCanSleep(false).setCcdEnabled(true);
     this.body = world.createRigidBody(bodyDesc);
     const [c0, ...rest] = P.colliders;
     const main = RAPIER.ColliderDesc.cuboid(...c0.h).setTranslation(...c0.p)
@@ -170,7 +170,8 @@ export class Vehicle {
 
     const shifting = this.shiftTimer > 0.25;
     let engineForce = shifting ? 0 : (torqueAt(P, this.rpm) * ratio * 0.85 / this.wheelRadius) * throttle;
-    if (this.rpm >= E.redline - 20) engineForce *= 0.2;
+    // отсечка по реальной скорости колёс (а не по оборотам при пробуксовке) — иначе машина «тупит» на старте
+    if (wheelRpm * ratio >= E.redline - 20) engineForce *= 0.2;
     if (this.gear === -1 && speed < -9) engineForce *= 0.1;
     this.nitroActive = inp.nitro && this.nitro > 0.01 && this.gear > 0 && throttle > 0.1;
     if (this.nitroActive) { this.nitro = Math.max(0, this.nitro - dt * 0.18 / P.nitroCap); engineForce += P.nitro; }
@@ -232,7 +233,11 @@ export class Vehicle {
       if (this.wheelContact[i]) crrSum += crr;
 
       let f = engineForce * share[i] * dir;
-      if (this.tcs && this.wheelSlip[i] > 0.35 && absV > 2) f *= 0.6;
+      // контроль тяги: держим силу на колесе чуть ниже предела сцепления — без срыва в буксование
+      if (this.tcs && this.wheelContact[i]) {
+        const lim = (ctrl.wheelSuspensionForce(i) || 0) * mu * 0.92;
+        if (lim > 0 && Math.abs(f) > lim) f = Math.sign(f) * lim;
+      }
       ctrl.setWheelEngineForce(i, f);
       let b = brake * P.brake;
       if (inp.handbrake && !this.wheelPos[i].front) b = P.brake * 1.6;
@@ -255,6 +260,12 @@ export class Vehicle {
       const py = body.translation().y;
       const depth = this.waterLevel - (py - 0.5);
       if (depth > 0) { const k = Math.min(1.6, depth) * P.mass * 0.9; _r.addScaledVector(vel, -k); _r.y += Math.min(1.6, depth) * P.mass * 3.5; }
+    }
+    // прижимная сила антикрыльев и днища: растёт с квадратом скорости, даёт сцепление на 300+ км/ч
+    if (P.downforce && contacts > 0) {
+      const up = this.up(_u);
+      const df = P.downforce * speed * speed;
+      _r.addScaledVector(up, -df);
     }
     body.addForce({ x: _r.x, y: _r.y, z: _r.z }, true);
 

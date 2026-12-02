@@ -156,6 +156,51 @@ export const CARS = [
     sound: { mult: 2, cut: 0.5, gain: 1.2 },
     cockpit: [0.55, 2.08, 3.0], hood: [0, 2.65, 3.5], exhaust: [-1.15, 2.95, 1.7], cam: 1.7,
   },
+  {
+    id: 'super', name: 'Сокол SR', brand: 'SOKOL', number: '10', kind: 'Суперкар',
+    desc: 'Среднемоторный суперкар с атмосферным V10 на 8700 об/мин. Около 340 км/ч, пронзительный вой мотора. Только для асфальта и твёрдого грунта.',
+    model: 'super', paint: 1,
+    mass: 1450, inertia: [2100, 2400, 560], com: [0, -0.25, -0.15],
+    colliders: [{ h: [0.98, 0.25, 2.3], p: [0, 0.08, 0] }, { h: [0.6, 0.2, 0.7], p: [0, 0.55, -0.2] }],
+    wheels: [[0.9, 1.42], [-0.9, 1.42], [0.92, -1.34], [-0.92, -1.34]], wheelR: 0.36, wheelW: 0.3,
+    susp: { rest: 0.26, travel: 0.16, stiff: 48, comp: 3.0, relax: 3.6 },
+    engine: { peak: 620, peakRpm: 6500, width: 4800, idle: 1000, redline: 8700 },
+    gears: [3.1, 2.2, 1.7, 1.36, 1.12, 0.94, 0.8], reverse: 3.2, final: 4.0, lowRange: 1,
+    drive: ['AWD'], defaultDrive: 0, tires: 3,
+    drag: 0.42, downforce: 0.55, linDamp: 0.003, brake: 95, steer: 0.55, antiRoll: 30000, nitro: 12000,
+    sound: { mult: 3, cut: 1.7, gain: 0.95 },
+    cockpit: [0.36, 0.6, -0.25], hood: [0, 0.72, 0.8], exhaust: [0.12, 0.02, -2.4], cam: 0.85,
+  },
+  {
+    id: 'gtv12', name: 'Стрела V12', brand: 'STRELA', number: '12', kind: 'Гран-туризмо V12',
+    desc: 'Длинный капот и V12 спереди, задний привод. Около 360 км/ч и бархатный рёв. Зад любит срываться в занос.',
+    model: 'gtv12', paint: 4,
+    mass: 1700, inertia: [2600, 2900, 650], com: [0, -0.25, 0.1],
+    colliders: [{ h: [0.95, 0.28, 2.4], p: [0, 0.12, 0] }, { h: [0.65, 0.22, 0.7], p: [0, 0.62, -0.6] }],
+    wheels: [[0.88, 1.55], [-0.88, 1.55], [0.9, -1.32], [-0.9, -1.32]], wheelR: 0.37, wheelW: 0.3,
+    susp: { rest: 0.27, travel: 0.17, stiff: 44, comp: 2.8, relax: 3.4 },
+    engine: { peak: 720, peakRpm: 5800, width: 5000, idle: 850, redline: 8000 },
+    gears: [3.3, 2.3, 1.75, 1.38, 1.12, 0.92, 0.78], reverse: 3.3, final: 3.4, lowRange: 1,
+    drive: ['2WD'], defaultDrive: 0, tires: 3,
+    drag: 0.37, downforce: 0.45, linDamp: 0.003, brake: 100, steer: 0.55, antiRoll: 30000, nitro: 13000,
+    sound: { mult: 3, cut: 1.7, gain: 0.95 },
+    cockpit: [0.38, 0.72, -0.4], hood: [0, 0.82, 0.9], exhaust: [0.48, 0.02, -2.45], cam: 0.88,
+  },
+  {
+    id: 'hyper', name: 'Комета X', brand: 'KOMETA', number: '1', kind: 'Гиперкар',
+    desc: 'Самая быстрая машина игры: W16 с четырьмя турбинами, около 1000 л.с., полный привод и огромное антикрыло. Больше 400 км/ч.',
+    model: 'hyper', paint: 0,
+    mass: 1650, inertia: [2400, 2700, 620], com: [0, -0.28, -0.1],
+    colliders: [{ h: [1.0, 0.24, 2.4], p: [0, 0.06, 0] }, { h: [0.5, 0.18, 0.6], p: [0, 0.5, -0.1] }],
+    wheels: [[0.94, 1.5], [-0.94, 1.5], [0.96, -1.42], [-0.96, -1.42]], wheelR: 0.37, wheelW: 0.33,
+    susp: { rest: 0.25, travel: 0.15, stiff: 52, comp: 3.2, relax: 3.8 },
+    engine: { peak: 1100, peakRpm: 5000, width: 5600, idle: 900, redline: 7200 },
+    gears: [3.2, 2.2, 1.65, 1.3, 1.06, 0.88, 0.74], reverse: 3.2, final: 3.1, lowRange: 1,
+    drive: ['AWD'], defaultDrive: 0, tires: 3,
+    drag: 0.33, downforce: 0.8, linDamp: 0.003, brake: 120, steer: 0.52, antiRoll: 34000, nitro: 16000,
+    sound: { mult: 3, cut: 1.7, gain: 1.0 },
+    cockpit: [0.36, 0.56, -0.2], hood: [0, 0.68, 0.9], exhaust: [0, 0.02, -2.5], cam: 0.85,
+  },
 ];
 
 export const DEFAULT_TUNE = { engine: 0, turbo: 0, gearing: 1, susp: 1, tires: null, weight: 0, brakes: 0, nitro: 1 };
@@ -213,8 +258,8 @@ export function computeStats(p) {
   const hand = 10 * clamp01(0.35 * (1 - (p.mass - 800) / 3200) + 0.3 * clamp01((p.susp.stiff - 10) / 30) + 0.35 * clamp01((p.tire.gravel - 0.75) / 0.5));
   return {
     kw, hp: kw * 1.36, top,
-    speed: Math.min(10, top / 26),
-    accel: Math.min(10, kw / (p.mass / 1000) / 26),
+    speed: Math.min(10, top / 42),
+    accel: Math.min(10, kw / (p.mass / 1000) / 45),
     offroad: clr, handling: hand,
   };
 }

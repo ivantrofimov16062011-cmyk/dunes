@@ -883,6 +883,144 @@ def build_hauler(pv=False):
 
 BUILD.update({'trophy': build_trophy, 'hatch': build_hatch, 'monster': build_monster, 'hauler': build_hauler})
 
+
+# ============================ СУПЕРКАРЫ ============================
+def _sc_section(z, hw, bot, belt, top, tw, cabin=True):
+    if cabin:
+        up = [(tw, top - 0.09), (tw - 0.1, top - 0.005), (tw * 0.5, top + 0.015), (0, top + 0.02)]
+    else:
+        up = [(hw * 0.82, top + 0.015), (hw * 0.6, top + 0.035), (hw * 0.3, top + 0.05), (0, top + 0.055)]
+    return (z, [(0, bot), (hw - 0.14, bot), (hw - 0.02, bot + 0.07), (hw + 0.012, bot + 0.22), (hw, belt - 0.07), (hw - 0.07, belt)] + up)
+
+def _supercar(name, st, wheels, R, W, cav_z, side_win, front_win, rear_win, extras, steer_pose, spokes=10, pv=False, look=(0, 0.3, 0)):
+    reset()
+    P_ = []
+    body = loft(st, 'Body', 'paint', creases={5: 0.8, 2: 0.4, 7: 0.4}, ring_creases={4: (5, 9, 0.8)})
+    subsurf(body, 2)
+    skin = dup(body)
+    for (wx, wz) in wheels:
+        sx = 1 if wx > 0 else -1
+        boolean(body, cyl(R + 0.17, 0.62, (sx * (abs(wx) + 0.09), -0.3, wz), 'x', 64))
+        P_.append(arc_shell(R + 0.16, 0.34, -0.15, math.pi + 0.15, (sx * (abs(wx) - 0.08), -0.3, wz), 'rubber', 32, 0.015))
+    top = max(sec[1][-1][1] for sec in st)
+    cav = loft([(z, [(0, -0.12), (0.8, -0.12), (0.82, 0.34), (0.55, top - 0.13), (0, top - 0.12)]) for z in cav_z], 'cav', 'plastic')
+    boolean(body, cav)
+    sides = []
+    for w in side_win:
+        sides += [(w, 'x', 0.6, 1.4), (w, 'x', -1.4, -0.6)]
+    P_ += windows_and_glass(body, skin, [], front_win, rear_win, sides)
+    bpy.data.objects.remove(skin)
+    P_.append(body)
+    P_ += extras()
+    wh = wheel(R, W, 0.78, 'gt', spokes, 'road')
+    br = brake(R, W, 0.78)
+    sw = steering_wheel(0.16)
+    if pv:
+        render_previews(name, wh, br, sw, wheels, -0.3, steer_pose, look=look)
+    return finish(name, P_, wh, br, sw)
+
+def _common_details(P_, nose_z, tail_z, hw, lamp_y, tail_y, exhaust):
+    for sx in (1, -1):
+        P_ += rect_lamp(0.38, 0.045, (sx * (hw - 0.3), lamp_y, nose_z - 0.06), 'drl', rot=(0, sx * -0.45, 0))
+        P_.append(box(0.3, 0.05, 0.04, (sx * (hw - 0.3), lamp_y - 0.06, nose_z - 0.05), r=0.012, material='headEmit', rot=(0, sx * -0.45, 0)))
+        P_ += mirror(sx * (hw - 0.08), 0.48, 0.45, sx, arm=0.12, h=0.09, w=0.18)
+        P_.append(box(0.07, 0.05, 0.03, (sx * (hw - 0.35), tail_y - 0.1, tail_z + 0.01), r=0.01, material='reverse'))
+        P_.append(box(0.05, 0.02, 0.14, (sx * 0.5, -0.12, nose_z + 0.04), r=0.005, material='caliper'))
+        P_.append(plane_uv(1.2, 0.36, (sx * (hw - 0.02), 0.05, -0.2), (0, sx * math.pi / 2, 0), 'decal'))
+        P_.append(disc_uv(0.13, (sx * (hw - 0.015), 0.1, 0.35), (0, sx * math.pi / 2, 0), 'number'))
+    P_.append(box(2 * hw - 0.3, 0.04, 0.03, (0, tail_y, tail_z), r=0.012, material='tail'))
+    P_.append(box(2 * hw - 0.1, 0.04, 0.34, (0, -0.24, nose_z - 0.05), r=0.015, material='plastic'))
+    for i in range(7):
+        P_.append(box(0.025, 0.16, 0.36, (-0.6 + i * 0.2, -0.16, tail_z + 0.12), r=0.005, material='plastic'))
+    for (x, r) in exhaust:
+        P_.append(cyl(r, 0.16, (x, 0.02, tail_z - 0.02), 'z', 24, 'chrome', caps=False))
+    # салон
+    P_.append(box(1.5, 0.14, 0.38, (0, 0.38, 0.45), r=0.05, seg=3, material='interior'))
+    for gx in (0.28, 0.42):
+        P_.append(cyl(0.04, 0.01, (gx, 0.46, 0.3), 'z', 24, 'gauge', rot=(0.4, 0, 0)))
+    for sx in (1, -1):
+        P_ += seat(sx * 0.36, -0.14, -0.3, w=0.44, tilt=0.3, sport=True)
+    P_.append(box(0.24, 0.2, 0.9, (0, -0.02, -0.05), r=0.04, material='interior'))
+
+def build_super(pv=False):
+    S = _sc_section
+    st = [S(2.34, 0.76, -0.18, -0.04, -0.02, 0, False), S(2.27, 0.9, -0.22, 0.06, 0.08, 0, False), S(2.0, 0.98, -0.24, 0.18, 0.18, 0, False),
+          S(1.4, 1.0, -0.24, 0.27, 0.27, 0, False), S(0.9, 0.98, -0.24, 0.31, 0.33, 0, False), S(0.62, 0.97, -0.24, 0.34, 0.37, 0, False),
+          S(0.1, 0.97, -0.24, 0.37, 0.84, 0.58), S(-0.35, 0.99, -0.24, 0.39, 0.86, 0.56), S(-0.85, 1.01, -0.24, 0.41, 0.7, 0.48),
+          S(-1.35, 1.03, -0.24, 0.42, 0.52, 0, False), S(-1.9, 1.01, -0.23, 0.41, 0.46, 0, False), S(-2.22, 0.97, -0.2, 0.39, 0.42, 0, False),
+          S(-2.34, 0.9, -0.1, 0.35, 0.36, 0, False), S(-2.38, 0.8, -0.02, 0.29, 0.29, 0, False)]
+    def extras():
+        P_ = []
+        _common_details(P_, 2.32, -2.37, 0.98, 0.1, 0.33, [(-0.12, 0.05), (0.12, 0.05)])
+        for sx in (1, -1):
+            P_.append(box(0.05, 0.26, 0.55, (sx * 1.02, 0.14, -0.72), r=0.02, material='grille'))
+            P_.append(box(0.03, 0.2, 0.2, (sx * 0.62, 0.46, -1.95), r=0.01, material='metalDark'))
+        for i in range(6):
+            P_.append(box(0.9, 0.012, 0.035, (0, 0.5, -1.25 - i * 0.12), r=0, material='grille', rot=(0.1, 0, 0)))
+        P_.append(box(1.75, 0.035, 0.26, (0, 0.6, -2.18), r=0.012, seg=3, material='paint', rot=(0.12, 0, 0)))
+        P_.append(box(2.0, 0.03, 0.42, (0, -0.24, 2.3), r=0.01, material='plastic'))
+        return P_
+    return _supercar('super', st, [(0.9, 1.42), (-0.9, 1.42), (0.92, -1.34), (-0.92, -1.34)], 0.36, 0.3, (0.55, 0.3, -0.5, -0.66),
+        [[(0.5, 0.42), (-0.7, 0.44), (-0.5, 0.71), (-0.0, 0.73)]],
+        ([(-0.74, 0.4), (0.74, 0.4), (0.54, 0.77), (-0.54, 0.77)], 'z', 0.14, 1.0),
+        None,
+        extras, ((0.36, 0.48, 0.3), -0.55), 10, pv)
+
+def build_hyper(pv=False):
+    S = _sc_section
+    st = [S(2.45, 0.8, -0.2, -0.06, -0.04, 0, False), S(2.38, 0.95, -0.24, 0.04, 0.06, 0, False), S(2.1, 1.02, -0.26, 0.17, 0.17, 0, False),
+          S(1.55, 1.04, -0.26, 0.26, 0.24, 0, False), S(1.0, 0.98, -0.26, 0.29, 0.3, 0, False), S(0.65, 0.96, -0.26, 0.32, 0.34, 0, False),
+          S(0.15, 0.96, -0.26, 0.35, 0.8, 0.5), S(-0.35, 0.98, -0.26, 0.37, 0.82, 0.48), S(-0.85, 1.03, -0.26, 0.39, 0.66, 0.4),
+          S(-1.4, 1.06, -0.26, 0.4, 0.5, 0, False), S(-1.95, 1.05, -0.25, 0.4, 0.45, 0, False), S(-2.3, 1.0, -0.22, 0.38, 0.41, 0, False),
+          S(-2.45, 0.92, -0.12, 0.34, 0.35, 0, False), S(-2.5, 0.82, -0.04, 0.28, 0.28, 0, False)]
+    def extras():
+        P_ = []
+        _common_details(P_, 2.43, -2.49, 1.02, 0.08, 0.3, [(-0.18, 0.06), (0, 0.07), (0.18, 0.06)])
+        P_.append(box(0.025, 0.36, 1.5, (0, 0.62, -1.55), r=0.01, material='paint'))
+        for sx in (1, -1):
+            P_.append(box(0.06, 0.3, 0.65, (sx * 1.06, 0.12, -0.75), r=0.02, material='grille'))
+            P_.append(box(0.04, 0.46, 0.12, (sx * 0.55, 0.62, -2.25), r=0.01, material='metalDark', rot=(-0.3, 0, 0)))
+        P_.append(box(2.0, 0.05, 0.44, (0, 0.92, -2.3), r=0.015, seg=3, material='paint', rot=(0.16, 0, 0)))
+        for sx in (1, -1):
+            P_.append(box(0.03, 0.22, 0.5, (sx * 1.0, 0.9, -2.3), r=0.01, material='paint'))
+        for i in range(8):
+            P_.append(box(0.02, 0.24, 0.5, (-0.7 + i * 0.2, -0.12, -2.25), r=0.004, material='plastic'))
+        P_.append(box(2.05, 0.03, 0.5, (0, -0.26, 2.38), r=0.01, material='plastic'))
+        for sx in (1, -1):
+            P_.append(box(0.03, 0.12, 0.4, (sx * 0.98, -0.2, 2.3), r=0.01, material='plastic'))
+        return P_
+    return _supercar('hyper', st, [(0.94, 1.5), (-0.94, 1.5), (0.96, -1.42), (-0.96, -1.42)], 0.37, 0.33, (0.6, 0.35, -0.45, -0.6),
+        [[(0.55, 0.4), (-0.65, 0.42), (-0.45, 0.68), (-0.0, 0.71)]],
+        ([(-0.74, 0.38), (0.74, 0.38), (0.48, 0.73), (-0.48, 0.73)], 'z', 0.19, 1.1),
+        None,
+        extras, ((0.36, 0.44, 0.35), -0.55), 12, pv)
+
+def build_gtv12(pv=False):
+    S = _sc_section
+    st = [S(2.42, 0.78, -0.16, 0.02, 0.04, 0, False), S(2.35, 0.9, -0.2, 0.14, 0.16, 0, False), S(2.05, 0.96, -0.22, 0.27, 0.3, 0, False),
+          S(1.45, 0.98, -0.22, 0.35, 0.4, 0, False), S(0.8, 0.96, -0.22, 0.39, 0.45, 0, False), S(0.3, 0.95, -0.22, 0.42, 0.48, 0, False),
+          S(-0.05, 0.95, -0.22, 0.44, 0.96, 0.64), S(-0.55, 0.96, -0.22, 0.45, 0.97, 0.62), S(-1.15, 0.98, -0.22, 0.46, 0.78, 0.56),
+          S(-1.65, 0.99, -0.22, 0.46, 0.58, 0, False), S(-2.1, 0.97, -0.21, 0.45, 0.52, 0, False), S(-2.36, 0.92, -0.16, 0.43, 0.5, 0, False),
+          S(-2.44, 0.84, -0.06, 0.38, 0.44, 0, False)]
+    def extras():
+        P_ = []
+        _common_details(P_, 2.4, -2.43, 0.95, 0.2, 0.4, [(-0.55, 0.05), (-0.42, 0.05), (0.42, 0.05), (0.55, 0.05)])
+        for i in range(2):
+            for sx in (1, -1):
+                P_.append(box(0.18, 0.012, 0.5, (sx * 0.32, 0.47 + i * 0.0, 1.2 - i * 0.6), r=0.006, material='grille', rot=(-0.06, 0, 0)))
+        for sx in (1, -1):
+            P_.append(box(0.04, 0.12, 0.4, (sx * 0.99, 0.2, 1.0), r=0.01, material='grille'))
+        P_.append(box(0.9, 0.22, 0.05, (0, 0.06, 2.42), r=0.03, material='grille'))
+        P_.append(box(1.6, 0.02, 0.12, (0, 0.53, -2.38), r=0.006, material='paint', rot=(-0.2, 0, 0)))
+        return P_
+    return _supercar('gtv12', st, [(0.88, 1.55), (-0.88, 1.55), (0.9, -1.32), (-0.9, -1.32)], 0.37, 0.3, (0.25, -0.05, -0.9, -1.1),
+        [[(0.2, 0.5), (-1.2, 0.5), (-0.75, 0.84), (-0.15, 0.86)]],
+        ([(-0.74, 0.48), (0.74, 0.48), (0.58, 0.88), (-0.58, 0.88)], 'z', -0.01, 0.8),
+        ([(-0.5, 0.6), (0.5, 0.6), (0.45, 0.7), (-0.45, 0.7)], 'z', -1.95, -1.3),
+        extras, ((0.38, 0.6, 0.15), -0.5), 6, pv, look=(0, 0.35, 0))
+
+BUILD.update({'super': build_super, 'hyper': build_hyper, 'gtv12': build_gtv12})
+
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     pv = '--preview' in argv

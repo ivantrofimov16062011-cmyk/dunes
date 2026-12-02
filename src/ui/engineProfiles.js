@@ -67,4 +67,31 @@ export const ENGINE_PROFILES = {
     pulseMs: 3.8, noise: 0.2, muffler: 260, mufflerThrottle: 700, body: 58, bodyQ: 0.16, bodyMix: 0.55,
     drive: 1.5, clatter: 0.7, popChance: 0, jitter: 0.008, whine: 0.3, idle: 600, redline: 2800, level: 1.2,
   },
+  // Сокол SR: атмосферный V10, равномерные вспышки каждые 72° — пронзительный вой до 8700 об/мин
+  super: {
+    banks: [
+      { offsets: [0, 0.2, 0.4, 0.6, 0.8], amps: [1, 0.96, 1, 0.97, 1], pipeMs: 2.2, fb: 0.42, damp: 0.5 },
+      { offsets: [0.1, 0.3, 0.5, 0.7, 0.9], amps: [0.97, 1, 0.95, 1, 0.96], pipeMs: 2.35, fb: 0.42, damp: 0.5 },
+    ],
+    pulseMs: 1.25, noise: 0.3, muffler: 1300, mufflerThrottle: 4600, body: 190, bodyQ: 0.24, bodyMix: 0.28,
+    drive: 2.7, clatter: 0, popChance: 0.08, jitter: 0.008, whine: 0.05, idle: 1000, redline: 8700, level: 0.95,
+  },
+  // Стрела: V12 — 12 ровных вспышек, бархатный и плотный звук, на верхах — «пение»
+  gtv12: {
+    banks: [
+      { offsets: [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6], amps: [1, 0.97, 1, 0.96, 1, 0.98], pipeMs: 2.7, fb: 0.46, damp: 0.44 },
+      { offsets: [1 / 12, 3 / 12, 5 / 12, 7 / 12, 9 / 12, 11 / 12], amps: [0.98, 1, 0.97, 1, 0.96, 1], pipeMs: 2.9, fb: 0.46, damp: 0.44 },
+    ],
+    pulseMs: 1.5, noise: 0.24, muffler: 1000, mufflerThrottle: 3900, body: 160, bodyQ: 0.22, bodyMix: 0.32,
+    drive: 2.2, clatter: 0, popChance: 0.05, jitter: 0.006, whine: 0, idle: 850, redline: 8000, level: 1.0,
+  },
+  // Комета X: W16 с четырьмя турбинами — низкий мощный гул, свист турбин и «пшик» сброса
+  hyper: {
+    banks: [
+      { offsets: [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875], amps: [1, 0.95, 1, 0.94, 1, 0.96, 1, 0.95], pipeMs: 3.4, fb: 0.52, damp: 0.36 },
+      { offsets: [0.0625, 0.1875, 0.3125, 0.4375, 0.5625, 0.6875, 0.8125, 0.9375], amps: [0.96, 1, 0.95, 1, 0.94, 1, 0.97, 1], pipeMs: 3.7, fb: 0.5, damp: 0.38 },
+    ],
+    pulseMs: 2.0, noise: 0.3, muffler: 520, mufflerThrottle: 2300, body: 100, bodyQ: 0.2, bodyMix: 0.42,
+    drive: 2.1, clatter: 0, popChance: 0.04, jitter: 0.01, whine: 1.0, idle: 900, redline: 7200, level: 1.1,
+  },
 };

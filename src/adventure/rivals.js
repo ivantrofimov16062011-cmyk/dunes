@@ -19,7 +19,7 @@ export class RivalRace {
     this.running = false;
     this.finishOrder = [];
     // соперники на машинах того же класса, что и у игрока, + один на другой
-    const pool = ['raid', 'buggy', 'gt', 'trophy', 'hatch'];
+    const pool = ['raid', 'buggy', 'gt', 'trophy', 'hatch', 'super', 'gtv12', 'hyper'];
     const hasDom = typeof document !== 'undefined';
     const labels = hasDom ? document.getElementById('hud') : null;
     for (let i = 0; i < count; i++) {

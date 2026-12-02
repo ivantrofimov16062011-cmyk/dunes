@@ -22,7 +22,7 @@ for (const c of CARS) {
   const p = buildParams(c, {});
   const st = computeStats(p);
   const flat = sim(p, true, 30, () => ({ throttle: 1 }));
-  const hard = sim(p, 'hard', 30, () => ({ throttle: 1 }));
+  const hard = sim(p, 'hard', process.env.LONG ? 60 : 30, () => ({ throttle: 1 }));
   const dune = sim(p, false, 20, (t) => ({ throttle: 1, steer: Math.sin(t * 0.7) * 0.5 }));
   console.log(c.id.padEnd(6), `hp=${st.hp.toFixed(0)} estTop=${st.top.toFixed(0)}`, `bars s${st.speed.toFixed(1)} a${st.accel.toFixed(1)} o${st.offroad.toFixed(1)} h${st.handling.toFixed(1)}`,
     `| flat: 0-100 ${flat.t100?.toFixed(1)}s max ${flat.max.toFixed(0)} ride ${flat.ride.toFixed(2)} | hard 0-100 ${hard.t100?.toFixed(1)}s max ${hard.max.toFixed(0)} | dunes max ${dune.max.toFixed(0)} minUp ${dune.minUp.toFixed(2)}`);

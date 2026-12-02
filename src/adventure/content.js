@@ -6,7 +6,7 @@ import { buildMoscowContent } from '../worlds/moscowContent.js';
 import { mulberry32 } from '../world/noise.js';
 
 export const PRICES = {
-  cars: { raid: 0, buggy: 22000, truck: 30000, gt: 42000, trophy: 28000, hatch: 18000, monster: 55000, hauler: 48000 },
+  cars: { raid: 0, buggy: 22000, truck: 30000, gt: 42000, trophy: 28000, hatch: 18000, monster: 55000, hauler: 48000, super: 120000, gtv12: 160000, hyper: 250000 },
   // цена за каждый вариант тюнинга (индекс варианта → цена); 0 — бесплатно/стоковое
   parts: {
     engine: [0, 4000, 9000, 16000], turbo: [0, 7000], gearing: [1500, 0, 1500], susp: [3000, 0, 3500],

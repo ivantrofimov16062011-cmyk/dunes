@@ -631,6 +631,11 @@ const GLB_CFG = {
     steer: [[0.52, 1.85, 3.2], -0.9], wipers: [[[0.9, 0.85], [-0.05, 0.85]], 1.62, 3.78, 2.32, 3.6],
   },
 };
+Object.assign(GLB_CFG, {
+  super: { lights: { head: [0, 0.06, 2.3], headDrop: -0.5, bar: [0, 0.4, 1.9], tail: [0, 0.33, -2.4], reverse: [0, 0.23, -2.42] }, steer: [[0.36, 0.48, 0.3], -0.55], wipers: null },
+  gtv12: { lights: { head: [0, 0.16, 2.38], headDrop: -0.5, bar: [0, 0.5, 1.9], tail: [0, 0.4, -2.45], reverse: [0, 0.3, -2.47] }, steer: [[0.38, 0.6, 0.15], -0.5], wipers: null },
+  hyper: { lights: { head: [0, 0.04, 2.42], headDrop: -0.5, bar: [0, 0.38, 2.0], tail: [0, 0.3, -2.5], reverse: [0, 0.2, -2.52] }, steer: [[0.36, 0.44, 0.35], -0.55], wipers: null },
+});
 const GLB = {};
 export async function loadCarModels(ids, onProgress) {
   const loader = new GLTFLoader();
