@@ -283,3 +283,57 @@ export function collidersInCell(cx, cz) {
 }
 export function waters() { return []; }
 export function oasisWater() { return { x: 1e9, z: 1e9, y: -1e9, r: 0 }; }
+
+// ---------- маршруты трафика ----------
+// Каждый маршрут — ломаная по оси дороги в одну сторону; offsets — смещения полос вправо от оси (правостороннее движение).
+let ROUTES = null;
+export function trafficRoutes() {
+  if (ROUTES) return ROUTES;
+  const R = [];
+  const both = (pts, closed, offsets, speed) => {
+    if (pts.length < 2) return;
+    R.push({ pts, closed, offsets, speed });
+    R.push({ pts: [...pts].reverse(), closed, offsets, speed });
+  };
+  // Садовое кольцо
+  const ring = [];
+  for (let i = 0; i < 120; i++) { const a = i / 120 * Math.PI * 2; ring.push([GARDEN.x + Math.cos(a) * GARDEN.r, GARDEN.z + Math.sin(a) * GARDEN.r]); }
+  both(ring, true, [4.5, 10], 19);
+  // проспекты
+  for (const [a, b] of AVENUES) both([a, b], false, [4, 9.5], 20);
+  // разбиение линии на куски, лежащие на дороге
+  const runs = (a, b, step, ok) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / step), out = [];
+    let cur = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+      if (ok(x, z)) cur.push([x, z]);
+      else { if (cur.length > 1) out.push(cur); cur = []; }
+    }
+    if (cur.length > 1) out.push(cur);
+    return out.filter((r) => Math.hypot(r.at(-1)[0] - r[0][0], r.at(-1)[1] - r[0][1]) > 120).map((r) => [r[0], r.at(-1)]);
+  };
+  // набережные
+  for (let i = 0; i < RIVER.length - 1; i++) {
+    const [ax, az] = RIVER[i], [bx, bz] = RIVER[i + 1];
+    const len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len, D = RIVER_HALF + 14;
+    for (const s of [1, -1]) {
+      const a = [ax + nx * D * s, az + nz * D * s], b = [bx + nx * D * s, bz + nz * D * s];
+      for (const r of runs(a, b, 8, (x, z) => roadInfo(x, z).road > 0.5 && riverDist(x, z) > RIVER_HALF + 8)) both(r, false, [3.5], 15);
+    }
+  }
+  // переулки сетки
+  const okStreet = (x, z) => roadInfo(x, z).road > 0.5 && !insideSpecial(x, z) && riverDist(x, z) > RIVER_HALF + 20;
+  for (let k = -15; k <= 15; k++) {
+    for (const r of runs([k * GRID, -2550], [k * GRID, 2550], 10, okStreet)) both(r, false, [2.6], 11);
+    for (const r of runs([-2550, k * GRID], [2550, k * GRID], 10, okStreet)) both(r, false, [2.6], 11);
+  }
+  for (const r of R) {
+    r.len = [0];
+    const n = r.pts.length + (r.closed ? 1 : 0);
+    for (let i = 1; i < n; i++) { const a = r.pts[i - 1], b = r.pts[i % r.pts.length]; r.len.push(r.len[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+    r.total = r.len.at(-1);
+  }
+  ROUTES = R;
+  return R;
+}

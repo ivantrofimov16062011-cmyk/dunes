@@ -187,7 +187,11 @@ export class Atmosphere {
   }
 
   update(dt, focus, fastForward = false) {
-    this.time = (this.time + dt * this.timeSpeed * (fastForward ? 40 : 1)) % 24;
+    if (this.alwaysDay) {
+      // «всегда день»: время стоит; клавиша T листает только светлые часы (7:00–18:00)
+      if (fastForward) this.time += dt * this.timeSpeed * 40;
+      if (this.time < 7 || this.time >= 18) this.time = 7 + ((this.time - 7) % 11 + 11) % 11;
+    } else this.time = (this.time + dt * this.timeSpeed * (fastForward ? 40 : 1)) % 24;
     atmo.uTime.value += dt;
 
     // автоматическая погода

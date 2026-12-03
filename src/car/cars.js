@@ -317,7 +317,7 @@ export function buildParams(car, tune) {
   p.dfRear = base * 0.55 + [0, 0.12, 0.32, 0.55][t.wing] * (t.wing ? wingK : 1);
   p.downforce = p.dfFront + p.dfRear;
   p.drag = car.drag + [0, 0.006, 0.014][t.splitter] + [0, 0.008, 0.025, 0.045][t.wing] * (t.wing ? 0.5 + t.wingAngle : 1);
-  p.exhaust = t.exhaust;
+  p.exhaustLvl = t.exhaust; // не путать с p.exhaust — это координаты выхлопной трубы
   p.tune = t;
   return p;
 }

@@ -4,6 +4,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Atmosphere, atmo } from './world/atmosphere.js';
 import { Terrain } from './world/terrain.js';
 import { PhysicsWorld } from './world/physicsWorld.js';
+import { Traffic } from './world/traffic.js';
+import { WORLD_MODULES } from './world/height.js';
 import TerrainWorker from './world/terrainWorker.js?worker&inline';
 import { Props } from './world/props.js';
 import { Landmarks } from './world/landmarks.js';
@@ -81,6 +83,9 @@ async function boot() {
 
   setLoad(0.1, `${WM.icon} ${WM.name}: небо и погода…`);
   const atmos = new Atmosphere(renderer, scene, Q, WM.atmo);
+  // по умолчанию всегда день (можно включить смену дня и ночи в настройках)
+  atmos.alwaysDay = store.get('alwaysDay', true) && !urlArgs.has('time');
+  if (atmos.alwaysDay && (atmos.time < 8 || atmos.time > 16.5)) atmos.time = 13.5;
   if (urlArgs.has('time')) atmos.time = +urlArgs.get('time');
   if (urlArgs.has('storm')) { atmos.setStorm(true); atmos.storm = 1; }
   setLoad(0.1, `${WM.icon} ${WM.name}: фото-текстуры земли…`);
@@ -136,7 +141,7 @@ async function boot() {
   audio.volume = store.get('volume', 0.8);
   audio.mix = { engine: store.get('mixEngine', 1), sfx: store.get('mixSfx', 1), music: store.get('mixMusic', 1) };
   audio.profile = specOf(carId).model;
-  audio.mods = { exhaust: params.exhaust, induction: params.induction };
+  audio.mods = { exhaust: params.exhaustLvl, induction: params.induction };
   const hud = new Hud(WM.map);
 
   // начальная загрузка мира
@@ -182,6 +187,13 @@ async function boot() {
     });
     seg($('setRes'), RESOLUTIONS, settings.res, (v) => { settings.res = v; store.set('res', v); applyResolution(); fillSettings(); });
     seg($('setFps'), FPS_LIMITS, settings.fps, (v) => { settings.fps = v; store.set('fps', v); fillSettings(); });
+    seg($('setDay'), [[true, '☀️ Всегда день'], [false, 'День и ночь']], atmos.alwaysDay, (v) => {
+      atmos.alwaysDay = v; store.set('alwaysDay', v);
+      if (v && (atmos.time < 8 || atmos.time > 16.5)) atmos.time = 13.5;
+      fillSettings(); hud.toast(v ? '☀️ Всегда день' : '🌙 Смена дня и ночи');
+    });
+    if (WORLD === 'moscow') seg($('setTraffic'), TRAFFIC_LEVELS.map(([, n], i) => [i, n]), store.get('traffic', 2), (v) => { setTraffic(v); fillSettings(); });
+    else $('setTraffic').closest('.row').classList.add('hidden');
     seg($('setInfinite'), [[true, '∞ Вкл'], [false, 'Выкл']], career.s.infinite, (v) => { career.setInfinite(v); fillSettings(); hud.toast(v ? '∞ Бесконечные кредиты включены' : 'Обычные кредиты'); });
     seg($('setShowFps'), [[true, 'Вкл'], [false, 'Выкл']], settings.showFps, (v) => { settings.showFps = v; hud.showFps = v; store.set('showFps', v); fillSettings(); });
     $('resInfo').textContent = `Сейчас: ${resText()} · окно ${innerWidth}×${innerHeight} · качество «${Q.label}»`;
@@ -245,7 +257,7 @@ async function boot() {
     car.setShadowedHeadlights(Q.headShadow);
     scene.add(car.root);
     rig.setCar(params);
-    audio.setEngine(specOf(id).model, { exhaust: params.exhaust, induction: params.induction });
+    audio.setEngine(specOf(id).model, { exhaust: params.exhaustLvl, induction: params.induction });
     for (let i = 0; i < 8; i++) tracks.add(i, null, null, 0, false);
     snap(); prevPos.copy(curPos); prevQ.copy(curQ);
     lastSusp = new Array(8).fill(0);
@@ -445,6 +457,21 @@ async function boot() {
   });
   const adventure = new Adventure({ scene, physics, career, hud, audio, spawnYaw: spawn.yaw, makeRace, palette: WM.map, teleport: (x, z, yaw) => teleport(x, z, yaw), openGarage: () => openGarage() });
   const bigMap = new BigMap(adventure);
+  // трафик в Москве: машины по полосам; плотность меняется в настройках или клавишей N
+  const TRAFFIC_LEVELS = [[0, 'Нет'], [14, 'Мало'], [28, 'Средне'], [46, 'Много']];
+  let traffic = null;
+  if (WORLD === 'moscow') {
+    traffic = new Traffic({
+      scene, physics, routes: WORLD_MODULES.moscow.trafficRoutes(),
+      makeModel: (id) => { const spec = buildParams(specOf(id), {}); return { model: new CarModel(spec, {}, { lite: true }), spec }; },
+      avoid: adventure.events.filter((e) => e.type === 'jump'),
+    });
+    traffic.setDensity(TRAFFIC_LEVELS[store.get('traffic', 2)][0]);
+  }
+  const setTraffic = (lvl) => {
+    store.set('traffic', lvl);
+    if (traffic) traffic.setDensity(TRAFFIC_LEVELS[lvl][0]);
+  };
   $('pauseMap').onclick = () => { setPause(false); bigMap.show({ x: renderPos.x, z: renderPos.z, heading: 0 }); };
   $('loading').classList.add('hidden');
   $('menu').classList.remove('hidden');
@@ -540,6 +567,22 @@ async function boot() {
       else { vehicle.cruise = null; hud.toast('Круиз выключен'); }
     }
     if (input.hit('KeyM')) { state.station = (state.station + 1) % STATIONS.length; audio.setStation(state.station); hud.toast(`📻 ${STATIONS[state.station]}`); }
+    if (input.hit('KeyN') && traffic) {
+      const lvl = (store.get('traffic', 2) + 1) % TRAFFIC_LEVELS.length;
+      setTraffic(lvl); hud.toast(`🚗 Трафик: ${TRAFFIC_LEVELS[lvl][1]}`);
+    }
+    if (input.hit('KeyU') && traffic) {
+      const c = traffic.nearest(curPos, 9);
+      if (!c) hud.toast('Рядом нет машины трафика — подъедь ближе');
+      else if (Math.abs(vehicle.speed) > 4) hud.toast('Остановись, чтобы пересесть');
+      else {
+        const id = c.carId;
+        traffic.remove(c);
+        teleport(c.x, c.z, c.yaw ?? 0);
+        spawnCar(id);
+        hud.toast(`🔑 Пересел в ${specOf(id).name}`);
+      }
+    }
     if (input.hit('KeyQ')) {
       const r = winch.toggle(vehicle, physics);
       hud.toast(r === null ? 'Лебёдка: рядом нет дерева или столба (до 30 м)' : r ? '🪝 Трос зацеплен — тяну!' : 'Лебёдка отцеплена');
@@ -590,6 +633,10 @@ async function boot() {
     const gust = 0.7 + 0.3 * Math.sin(t * 0.7) * Math.sin(t * 1.9 + 1);
     wind.copy(atmos.windDir).multiplyScalar(atmos.windStrength * gust);
 
+    if (traffic && playing) {
+      traffic.paused = !!adventure.race; // на время гонки улицы пустые — соперникам никто не мешает
+      traffic.update(dt, curPos, vehicle.body.linvel());
+    }
     // физика с фиксированным шагом
     acc += dt;
     let steps = 0;
@@ -763,7 +810,7 @@ async function boot() {
     input.endFrame();
   }
   requestAnimationFrame(frame);
-  window.__game = { winch, physics, get veh() { return vehicle; }, vehicle, car, atmos, rig, state, terrain, renderer, camera, scene, hud, settings, spawnCar, openGarage, adventure, career, bigMap, teleport };
+  window.__game = { winch, physics, get veh() { return vehicle; }, vehicle, car, atmos, rig, state, terrain, renderer, camera, scene, hud, settings, spawnCar, openGarage, adventure, career, bigMap, teleport, get traffic() { return traffic; } };
 }
 
 boot().catch((e) => {

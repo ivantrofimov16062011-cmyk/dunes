@@ -51,3 +51,11 @@ test('у всех машин тюнинг на максимум даёт кон�
     assert.ok(Number.isFinite(s.hp) && Number.isFinite(s.top) && Number.isFinite(s.t100), c.id);
   }
 });
+
+test('тюнинг выхлопа не затирает координаты трубы (нужны для пламени нитро)', () => {
+  for (const c of CARS) {
+    const p = buildParams(c, { exhaust: 3 });
+    assert.ok(Array.isArray(p.exhaust) && p.exhaust.length === 3, c.id);
+    assert.equal(p.exhaustLvl, 3);
+  }
+});

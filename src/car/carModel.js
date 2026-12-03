@@ -682,8 +682,10 @@ export async function loadCarModels(ids, onProgress) {
 }
 
 export class CarModel {
-  constructor(spec, look = {}) {
+  // opts.lite — машина трафика: без фар-прожекторов и точечных огней (дёшево рисовать)
+  constructor(spec, look = {}, opts = {}) {
     this.spec = spec;
+    this.lite = !!opts.lite;
     this.root = new THREE.Group();
     const paint = PAINTS[(look.paint ?? spec.paint) % PAINTS.length].color;
     const rim = RIMS[(look.rim ?? 0) % RIMS.length].color;
@@ -809,17 +811,17 @@ export class CarModel {
     this.headSpot.position.set(...cfg.head);
     this.headSpot.target.position.set(0, cfg.head[1] + cfg.headDrop - 0.3, cfg.head[2] + 14);
     this.headCfg = cfg;
-    root.add(this.headSpot, this.headSpot.target);
+    if (!this.lite) root.add(this.headSpot, this.headSpot.target);
     this.barSpot = new THREE.SpotLight(0xfff6e8, 0, 140, 0.85, 0.6, 1.4);
     this.barSpot.position.set(...cfg.bar);
     this.barSpot.target.position.set(0, -0.4, cfg.bar[2] + 22);
-    root.add(this.barSpot, this.barSpot.target);
+    if (!this.lite) root.add(this.barSpot, this.barSpot.target);
     this.tailLight = new THREE.PointLight(0xff2010, 0, 7, 2);
     this.tailLight.position.set(...cfg.tail);
-    root.add(this.tailLight);
+    if (!this.lite) root.add(this.tailLight);
     this.reverseLight = new THREE.PointLight(0xffffff, 0, 9, 2);
     this.reverseLight.position.set(...cfg.reverse);
-    root.add(this.reverseLight);
+    if (!this.lite) root.add(this.reverseLight);
   }
 
   setShadowedHeadlights(on) {
